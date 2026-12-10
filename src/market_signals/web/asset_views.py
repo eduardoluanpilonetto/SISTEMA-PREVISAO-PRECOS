@@ -6,7 +6,6 @@ rotulada "bruta, sem ajuste de proventos"). O navegador não calcula nada.
 """
 
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -83,47 +82,45 @@ def build_asset_rows(universe: Universe, reader: MarketReader) -> list[AssetRow]
     return sorted(rows, key=lambda r: 0 if r.asset.role is AssetRole.UNIVERSE else 1)
 
 
-def _time_ms(day: date) -> int:
-    return int(datetime.combine(day, datetime.min.time(), tzinfo=UTC).timestamp())
-
-
 def chart_payload(asset: Asset, source: Source, candles: list[StoredCandle]) -> dict[str, Any]:
-    """Dados do gráfico: só o que está armazenado, já formatado em pt-BR para a dica.
+    """Dados do gráfico: só o que está armazenado (RN-037), sem interpolar dias ausentes.
 
-    Dias sem candle simplesmente não aparecem (sem interpolação). `time` é o dia como
-    timestamp UTC (o gráfico usa escala de dias, sem fuso). Os números em `float` servem só
-    para posicionar o desenho; os valores exibidos ao usuário vêm de `tip`, formatados a partir
-    do `Decimal` armazenado.
+    Preços e volume saem como **texto** (representação exata do `Decimal` armazenado); o
+    navegador só os converte para posicionar o desenho. Os valores mostrados na dica vêm de
+    `tip`, já formatados em pt-BR pelo servidor. `time` é o dia (AAAA-MM-DD), sem fuso: pregão
+    da B3 para ações, dia UTC para cripto.
     """
     crypto = asset.asset_class is AssetClass.CRYPTO
-    points = []
-    for c in candles:
-        points.append(
-            {
-                "time": _time_ms(c.session_date),
-                "open": float(c.open),
-                "high": float(c.high),
-                "low": float(c.low),
-                "close": float(c.close),
-                "volume": float(c.volume),
-                "tip": {
-                    "date": format_date(c.session_date) + (" (dia UTC)" if crypto else ""),
-                    "open": format_price(c.open),
-                    "high": format_price(c.high),
-                    "low": format_price(c.low),
-                    "close": format_price(c.close),
-                    "volume": format_integer(c.volume) if not crypto else format_price(c.volume),
-                    "source": source.name,
-                    "available_at": format_datetime(c.available_at, with_utc=crypto),
-                    "approximate": c.available_at_approximate,
-                    "version": c.version,
-                },
-            }
-        )
+    points = [
+        {
+            "time": c.session_date.isoformat(),
+            "open": str(c.open),
+            "high": str(c.high),
+            "low": str(c.low),
+            "close": str(c.close),
+            "volume": str(c.volume),
+            "tip": {
+                "date": format_date(c.session_date) + (" (dia UTC)" if crypto else ""),
+                "open": format_price(c.open),
+                "high": format_price(c.high),
+                "low": format_price(c.low),
+                "close": format_price(c.close),
+                "volume": format_price(c.volume) if crypto else format_integer(c.volume),
+                "source": source.name,
+                "available_at": format_datetime(c.available_at, with_utc=crypto),
+                "approximate": c.available_at_approximate,
+                "version": c.version,
+            },
+        }
+        for c in candles
+    ]
     return {
         "asset_id": asset.id,
         "symbol": asset.current_ticker.symbol,
+        "quote_currency": asset.quote_currency,
         "utc_axis": crypto,
         "day_basis": DayBasis.UTC_DAY.value if crypto else DayBasis.B3_SESSION.value,
+        "source": source.name,
+        "provisional": source.provisional,
         "candles": points,
     }

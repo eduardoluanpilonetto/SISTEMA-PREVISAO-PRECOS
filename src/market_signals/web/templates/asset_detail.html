@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ row.symbol }} · Ativos{% endblock %}
+{% block heading %}{{ row.symbol }} <span class="muted small">{{ row.asset.name }}</span>{% endblock %}
+{% block content %}
+<p><a href="/ativos">← Ativos</a></p>
+
+<section class="asset-header" data-testid="asset-header">
+  {% if row.last %}
+  <span class="price">{{ row.last.close | price }} <span class="muted small">{{ row.asset.quote_currency }}</span></span>
+  <span>{{ ui.change(row.change_pct) }} <span class="muted small">({{ texts.RAW_SERIES_LABEL }})</span></span>
+  <span class="muted">fechamento de {{ row.last.session_date | date_br }}{% if row.is_crypto %} (dia UTC){% endif %}</span>
+  {{ ui.origin_badge(row.source.name, row.last.collected_at, row.is_crypto) }}
+  {{ ui.validation_badge(row.validation) }}
+  {% else %}
+  <span class="muted">{{ row.class_label }} · {{ row.source.name }}</span>
+  {% endif %}
+</section>
+
+{% if chart.candles %}
+<section class="panel">
+  <div class="chart-toolbar" role="group" aria-label="Período do gráfico">
+    <span class="muted small">Período:</span>
+    <button type="button" class="btn" data-range="1M">1M</button>
+    <button type="button" class="btn" data-range="6M">6M</button>
+    <button type="button" class="btn is-active" data-range="1A">1A</button>
+    <button type="button" class="btn" data-range="all">tudo</button>
+    <span class="muted small">Role o mouse para zoom; arraste para mover.</span>
+    {% if chart.utc_axis %}<span class="badge badge-warn">eixo de datas em UTC (dia UTC 00:00–23:59)</span>{% endif %}
+  </div>
+  <div class="chart-box" id="grafico" data-testid="chart" aria-label="Gráfico de candles D1 de {{ row.symbol }} com volume">
+    <div class="chart-tooltip" id="grafico-dica" role="status"></div>
+  </div>
+  <div class="chart-legend" data-testid="chart-legend">
+    <span>Origem: {{ chart.source }}{% if chart.provisional %} — {{ ui.validation_badge("provisional") }} <span>{{ row.source.provisional_note }}</span>{% endif %}</span>
+    <span>Série bruta: sem ajuste de proventos e desdobramentos; eventos corporativos ainda não carregados.</span>
+    <span>Dias sem candle não são desenhados (sem interpolação).</span>
+    <span>Candles: {{ chart.candles | length | integer }} {% if row.is_crypto %}dias UTC{% else %}pregões{% endif %}.</span>
+    <span data-testid="signals-legend">Sinais: nenhum sinal registrado.</span>
+  </div>
+</section>
+<script type="application/json" id="grafico-dados">{{ chart | tojson }}</script>
+{% else %}
+{{ ui.empty_state(
+    "Sem dados coletados para " ~ row.symbol,
+    "O gráfico de candles D1 com volume, zoom e seletor de período.",
+    "Ainda não há candles deste ativo no banco. Rode a coleta (ver README, \"Coleta de preços D1\").",
+    ["US-094", "US-095"]) }}
+<p class="muted small" data-testid="signals-legend">Sinais: nenhum sinal registrado.</p>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if chart.candles %}
+<script src="/static/vendor/lightweight-charts/lightweight-charts.standalone.production.js" defer></script>
+<script src="/static/js/chart.js" defer></script>
+{% endif %}
+{% endblock %}

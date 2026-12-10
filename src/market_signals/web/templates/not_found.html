@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block content %}
+{{ ui.error_state("Ativo não encontrado", "Este ativo não está cadastrado em config/universe.toml. Volte à lista de ativos.") }}
+<p><a href="/ativos">Voltar para Ativos</a></p>
+{% endblock %}
