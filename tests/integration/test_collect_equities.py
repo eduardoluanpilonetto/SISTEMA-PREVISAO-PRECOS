@@ -2,7 +2,7 @@
 
 import uuid
 from collections.abc import Callable
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import httpx
@@ -122,6 +122,36 @@ def test_rerun_has_no_duplicates_and_changed_value_becomes_new_version(db: DbHan
         (1, Decimal("50.71")),
         (2, Decimal("50.75")),
     ]
+
+
+def test_late_correction_is_not_visible_before_it_was_collected(db: DbHandle) -> None:
+    """Achado 1 (M1A): pelo caminho real da coleta, a v2 só aparece a partir da sua coleta."""
+    run(db, {"COTAHIST_M112026.ZIP": cotahist_zip(NOV)}, date(2026, 11, 1), date(2026, 11, 30))
+    changed = [line(date(2026, 11, 3), "PETR4", 5075, 93496300), *NOV[1:]]
+    late = datetime(2026, 12, 11, 12, 0, tzinfo=UTC)  # correção conhecida só em 11/12
+    result = run(
+        db, {"COTAHIST_M112026.ZIP": cotahist_zip(changed)}, date(2026, 11, 1),
+        date(2026, 11, 30), refresh=True, now=late,
+    )  # fmt: skip
+    assert result.details["new_versions"] == 1
+    store = CandleStore(db.app_engine)
+    v1, v2 = store.versions("petrobras_pn", "b3_cotahist", date(2026, 11, 3))
+    assert (
+        v1.available_at == datetime(2026, 11, 4, 3, 0, tzinfo=UTC) and v1.available_at_approximate
+    )
+    assert v2.available_at == late == v2.collected_at
+    assert v2.available_at_approximate is False
+
+    def close_on(as_of: datetime) -> tuple[int, Decimal]:
+        [c] = [
+            x for x in store.as_of("petrobras_pn", "b3_cotahist", as_of)
+            if x.session_date == date(2026, 11, 3)
+        ]  # fmt: skip
+        return c.version, c.close
+
+    assert close_on(datetime(2026, 11, 5, 12, 0, tzinfo=UTC)) == (1, Decimal("50.71"))
+    assert close_on(late - timedelta(seconds=1)) == (1, Decimal("50.71"))
+    assert close_on(late) == (2, Decimal("50.75"))
 
 
 def test_same_day_collection_uses_real_time(db: DbHandle) -> None:

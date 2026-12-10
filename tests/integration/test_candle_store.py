@@ -224,3 +224,57 @@ def test_input_rules() -> None:
         candle("x", available_at=T0 + timedelta(seconds=1))
     with pytest.raises(TypeError, match="quote_volume"):
         candle("x", quote_volume=1.5)
+
+
+def test_store_never_backdates_a_correction(store: CandleStore) -> None:
+    """Achado 1 (M1A): mesmo com available_at aproximado na entrada, a v2 vale da coleta."""
+    asset = unique_asset()
+    store.write([candle(asset)])
+    collected = T0 + timedelta(days=30)
+    store.write([candle(asset, close="50.75", at=T0, collected_at=collected)])
+    _v1, v2 = store.versions(asset, "b3_cotahist", D)
+    assert (v2.available_at, v2.available_at_approximate) == (collected, False)
+    [seen] = store.as_of(asset, "b3_cotahist", collected - timedelta(seconds=1))
+    assert seen.version == 1
+
+
+def _raw_insert(conn: object, asset: str, version: int, available: datetime, collected: datetime,
+                approximate: bool) -> None:  # fmt: skip
+    conn.execute(  # type: ignore[attr-defined]
+        text(
+            "INSERT INTO candle_versions (asset_id, source_id, session_date, day_basis, version, "
+            "source_symbol, quote_currency, open, high, low, close, volume, available_at, "
+            "available_at_approximate, collected_at, content_sha256) VALUES (:a, 'b3_cotahist', "
+            ":d, 'b3_session', :v, 'X', 'BRL', 1, 1, 1, :c, 1, :av, :ap, :co, :h)"
+        ),
+        {"a": asset, "d": D, "v": version, "c": version, "av": available, "ap": approximate,
+         "co": collected, "h": f"h{version}"},
+    )  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("available_offset_days", "approximate"),
+    [(0, True), (-1, False), (-30, False)],
+    ids=["aproximado", "antes-da-coleta", "antes-da-v1"],
+)
+def test_database_refuses_backdated_correction_from_any_caller(
+    migrated_db: DbHandle, available_offset_days: int, approximate: bool
+) -> None:
+    asset = unique_asset()
+    collected = T0 + timedelta(days=10)
+    with migrated_db.app_engine.begin() as conn:
+        _raw_insert(conn, asset, 1, T0, T0, True)
+    with pytest.raises(Exception, match="correção retroativa recusada"):
+        with migrated_db.app_engine.begin() as conn:
+            _raw_insert(
+                conn, asset, 2, collected + timedelta(days=available_offset_days), collected,
+                approximate,
+            )  # fmt: skip
+    with migrated_db.app_engine.begin() as conn:  # a forma correta é aceita
+        _raw_insert(conn, asset, 2, collected, collected, False)
+
+
+def test_database_refuses_version_without_predecessor(migrated_db: DbHandle) -> None:
+    with pytest.raises(Exception, match="sem a versão anterior"):
+        with migrated_db.app_engine.begin() as conn:
+            _raw_insert(conn, unique_asset(), 3, T0, T0, False)

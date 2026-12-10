@@ -70,6 +70,15 @@ renomear a série provisória.
   - cripto (Binance): **00:05 UTC do dia seguinte** (fechamento 23:59:59 UTC + 5 min), mesmo
     horário da ingestão diária padrão (RF-003).
 - Nunca é posterior ao momento real da coleta.
+- **"Aproximado" vale só para a 1ª versão de um dia.** Uma correção (versão > 1, valor diferente
+  do já gravado) só é conhecida quando coletada: `available_at = collected_at`,
+  `approximate = false`. O `CandleStore` aplica a regra e o banco recusa qualquer versão nova
+  aproximada, anterior à própria coleta ou anterior ao `available_at` da versão anterior
+  (migração 0005). Motivo: achado 1 (bloqueante) do parecer `docs/reviews/2026-12-10-M1A.md` —
+  sem a regra, uma correção coletada em D+30 herdava o instante de D+1 e ficava visível
+  "as of" datas em que ainda não existia (*look-ahead*, RN-006).
+- O instante de decisão do backtest e o alinhamento desta convenção com ele estão em discussão
+  no [ADR-007](ADR-007-instante-de-decisao-available-at.md) (proposto).
 
 ## Amostra comparada (novembro/2026)
 

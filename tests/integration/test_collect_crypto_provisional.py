@@ -1,6 +1,6 @@
 """US-095: BTC/ETH provisórios, dia UTC, só candles fechados, sem duplicidade, fora dos sinais."""
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import httpx
@@ -110,3 +110,21 @@ def test_source_failure_is_recorded_per_asset(db: DbHandle) -> None:
     assert "ether_usdt_provisional" in (result.failure_message or "")
     btc = CandleStore(db.app_engine).as_of("bitcoin_usdt_provisional", "binance_spot_public", NOW)
     assert [c.close for c in btc] == [Decimal("80000.00")]
+
+
+def test_late_crypto_correction_is_not_backdated(db: DbHandle) -> None:
+    """Achado 1 (M1A) na série cripto: correção coletada dias depois não é retroativa."""
+    closes = {"BTCUSDT": ["80000.00", "81000.00"], "ETHUSDT": ["2000.00", "2010.00"]}
+    run(db, handler_for(closes))
+    later = datetime(2026, 3, 20, 9, 0, tzinfo=UTC)
+    fixed = {"BTCUSDT": ["80000.00", "81500.00"], "ETHUSDT": ["2000.00", "2010.00"]}
+    result = run(db, handler_for(fixed), now=later)
+    assert result.details["new_versions"] == 1
+    store = CandleStore(db.app_engine)
+    v1, v2 = store.versions("bitcoin_usdt_provisional", "binance_spot_public", date(2026, 3, 10))
+    assert v1.available_at == datetime(2026, 3, 11, 0, 5, tzinfo=UTC)
+    assert (v2.available_at, v2.available_at_approximate) == (later, False)
+    before = store.as_of(
+        "bitcoin_usdt_provisional", "binance_spot_public", later - timedelta(hours=1)
+    )
+    assert [c.close for c in before if c.session_date == date(2026, 3, 10)] == [Decimal("81000.00")]

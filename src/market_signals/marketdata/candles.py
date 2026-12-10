@@ -7,6 +7,9 @@ Regras:
   recente, sob trava transacional por ativo e fonte, mais chave natural única com
   `ON CONFLICT DO NOTHING`, ADR-001);
 - consulta "as of" X: para cada dia, a versão mais recente com `available_at <= X`;
+- uma **correção** (versão > 1) é conhecida só quando coletada: o `CandleStore` grava
+  `available_at = collected_at`, não aproximado, ignorando a convenção aproximada (que vale só
+  para a 1ª versão do dia, ADR-006). O banco recusa versão nova retroativa (migração 0005);
 - toda versão nasce "não validada"; a consulta de dados válidos só devolve dias cuja versão
   vigente tem decisão "valid" (US-010). Sem decisão, nada é devolvido;
 - o mesmo modelo serve ações (pregão B3, data local) e cripto (dia UTC, RN-002).
@@ -242,6 +245,11 @@ class CandleStore:
                 summary.unchanged += 1
                 continue
             version = 1 if previous is None else previous[0] + 1
+            available_at, approximate = candle.available_at, candle.available_at_approximate
+            if version > 1:
+                # Correção (RN-006, ADR-006): só passa a existir quando foi coletada. A convenção
+                # aproximada vale apenas para a 1ª versão do dia; nunca herdar instante retroativo.
+                available_at, approximate = candle.collected_at, False
             result = conn.execute(
                 _INSERT_SQL,
                 {
@@ -258,8 +266,8 @@ class CandleStore:
                     "close": candle.close,
                     "volume": candle.volume,
                     "quote_volume": candle.quote_volume,
-                    "available_at": candle.available_at,
-                    "available_at_approximate": candle.available_at_approximate,
+                    "available_at": available_at,
+                    "available_at_approximate": approximate,
                     "collected_at": candle.collected_at,
                     "run_id": run_id,
                     "content_sha256": digest,

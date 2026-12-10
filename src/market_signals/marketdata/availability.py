@@ -6,6 +6,9 @@
   - ações (pregão B3): 00:00 de Brasília do dia seguinte ao pregão;
   - cripto (dia UTC): 00:05 UTC do dia seguinte.
 - O valor nunca é posterior ao momento real da coleta.
+- Vale **só para a 1ª versão** de um dia. Uma correção (versão > 1) é conhecida apenas quando
+  coletada: o `CandleStore` grava `available_at = collected_at` e o banco recusa correção
+  retroativa (achado 1 do parecer M1A).
 """
 
 from datetime import UTC, date, datetime, time, timedelta
