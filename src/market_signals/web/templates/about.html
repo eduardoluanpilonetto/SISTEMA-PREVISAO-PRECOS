@@ -14,7 +14,7 @@
         <td><code>{{ s.endpoint }}</code></td>
         <td><a href="{{ s.terms_url }}" rel="noreferrer" target="_blank">termos</a> <span class="muted">(lidos em {{ s.terms_read_on | date_br }})</span></td>
         <td>{{ s.restrictions }}</td>
-        <td>{% if s.provisional %}{{ ui.validation_badge("provisional") }}{% else %}<span class="muted">em uso</span>{% endif %}</td>
+        <td>{% if s.provisional %}{{ ui.validation_badge("provisional", s.provisional_note) }} <div class="muted small">{{ s.provisional_note }}</div>{% else %}<span class="muted">em uso</span>{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>

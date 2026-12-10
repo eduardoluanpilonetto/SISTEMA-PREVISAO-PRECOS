@@ -25,7 +25,7 @@
         <td class="muted" data-sort-value="">sem dados coletados</td>
         <td class="muted" data-sort-value="">—</td>
         {% endif %}
-        <td>{{ h.source.name }}{% if h.source.provisional %} <span class="muted small">(provisória)</span>{% endif %}</td>
+        <td>{{ ui.source_label(h.source) }}</td>
         <td data-sort-value="{{ h.attempt.status }}">
           {% set run = h.attempt.run %}
           {% if h.attempt.status == "ok" %}

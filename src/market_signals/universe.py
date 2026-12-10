@@ -67,13 +67,25 @@ class Source(_Strict):
     series_type: Annotated[str, Field(pattern=r"^(raw|adjusted)$")]
     provisional: bool
     provisional_note: str | None = None
+    # Quando verdadeiro, a nota provisória acompanha o nome da fonte em **todas** as telas
+    # (critério da US-095 para a fonte cripto: rótulo Q-17 sempre visível).
+    note_in_label: bool = False
     decided_in: _TEXT
 
     @model_validator(mode="after")
     def _note_when_provisional(self) -> Self:
         if self.provisional and not self.provisional_note:
             raise ValueError(f"fonte {self.id}: provisória exige provisional_note")
+        if self.note_in_label and not self.provisional:
+            raise ValueError(f"fonte {self.id}: note_in_label exige fonte provisória")
         return self
+
+    @property
+    def display_name(self) -> str:
+        """Nome exibido nas telas (com a nota provisória quando `note_in_label`)."""
+        if self.note_in_label and self.provisional_note:
+            return f"{self.name} ({self.provisional_note})"
+        return self.name
 
 
 class Ticker(_Strict):

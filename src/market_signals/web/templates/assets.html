@@ -44,15 +44,14 @@
             {% if row.previous %}title="Sobre o fechamento anterior armazenado, de {{ row.previous.session_date | date_br }} ({{ row.previous.close | price }})"{% endif %}>
           {{ ui.change(row.change_pct) }}
         </td>
-        <td>{{ row.source.name }}</td>
+        <td>{{ ui.source_label(row.source) }}</td>
         <td data-sort-value="{{ row.last.collected_at.isoformat() }}">{{ row.last.collected_at | datetime_br(with_utc=row.is_crypto) }}</td>
-        <td data-sort-value="{{ row.validation }}">{{ ui.validation_badge(row.validation) }}
-          {% if row.validation == "provisional" %}<div class="muted small">{{ row.source.provisional_note }}</div>{% endif %}</td>
+        <td data-sort-value="{{ row.validation }}">{{ ui.validation_badge(row.validation, row.source.provisional_note) }}</td>
         {% else %}
         <td class="num muted" data-sort-value="">sem dados coletados</td>
         <td class="muted">—</td>
         <td class="num muted" data-sort-value="">—</td>
-        <td>{{ row.source.name }}</td>
+        <td>{{ ui.source_label(row.source) }}</td>
         <td class="muted">—</td>
         <td class="muted">—</td>
         {% endif %}

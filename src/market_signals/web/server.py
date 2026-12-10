@@ -5,9 +5,14 @@ from fastapi import FastAPI
 from market_signals.config import Settings
 from market_signals.db.engine import build_engine
 from market_signals.logging_setup import get_logger
-from market_signals.universe import default_universe
+from market_signals.universe import Universe, default_universe
 from market_signals.web.app import WebConfig, create_app
 from market_signals.web.read_model import MarketReader, NoDataReader, SqlReader
+
+
+def source_display_names(universe: Universe) -> dict[str, str]:
+    """Nomes das fontes para a barra superior, com a nota provisória quando exigida (US-095)."""
+    return {s.id: s.display_name for s in universe.sources.values()}
 
 
 def build_app(settings: Settings) -> FastAPI:
@@ -16,7 +21,7 @@ def build_app(settings: Settings) -> FastAPI:
     reader: MarketReader
     if settings.database_url is not None and settings.database_url.get_secret_value():
         engine = build_engine(settings.database_url.get_secret_value())
-        reader = SqlReader(engine, {s.id: s.name for s in universe.sources.values()})
+        reader = SqlReader(engine, source_display_names(universe))
     else:
         get_logger("market_signals.web").warning(
             "web_without_database",

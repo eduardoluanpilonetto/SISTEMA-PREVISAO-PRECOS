@@ -52,12 +52,13 @@ class FixtureReader(NoDataReader):
     ) -> None:
         self.candles = candles or {}
         self.runs = runs or []
+        self.source_names: tuple[str, ...] = ("Fonte de teste",)
 
     def last_data_update(self) -> DataUpdate | None:
         all_ = [c for cs in self.candles.values() for c in cs]
         if not all_:
             return None
-        return DataUpdate(max(c.collected_at for c in all_), ("Fonte de teste",))
+        return DataUpdate(max(c.collected_at for c in all_), self.source_names)
 
     def last_candles(self, asset_id: str, source_id: str, n: int) -> list[StoredCandle]:
         found = [c for c in self.candles.get(asset_id, []) if c.source_id == source_id]

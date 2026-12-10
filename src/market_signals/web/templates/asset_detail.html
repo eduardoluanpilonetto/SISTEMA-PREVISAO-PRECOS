@@ -9,10 +9,10 @@
   <span class="price">{{ row.last.close | price }} <span class="muted small">{{ row.asset.quote_currency }}</span></span>
   <span>{{ ui.change(row.change_pct) }} <span class="muted small">({{ texts.RAW_SERIES_LABEL }})</span></span>
   <span class="muted">fechamento de {{ row.last.session_date | date_br }}{% if row.is_crypto %} (dia UTC){% endif %}</span>
-  {{ ui.origin_badge(row.source.name, row.last.collected_at, row.is_crypto) }}
+  {{ ui.origin_badge(row.source.display_name, row.last.collected_at, row.is_crypto) }}
   {{ ui.validation_badge(row.validation) }}
   {% else %}
-  <span class="muted">{{ row.class_label }} · {{ row.source.name }}</span>
+  <span class="muted">{{ row.class_label }} · {{ ui.source_label(row.source) }}</span>
   {% endif %}
 </section>
 
@@ -31,7 +31,7 @@
     <div class="chart-tooltip" id="grafico-dica" role="status"></div>
   </div>
   <div class="chart-legend" data-testid="chart-legend">
-    <span>Origem: {{ chart.source }}{% if chart.provisional %} — {{ ui.validation_badge("provisional") }} <span>{{ row.source.provisional_note }}</span>{% endif %}</span>
+    <span>Origem: {{ ui.source_label(row.source) }}{% if row.source.note_in_label %} {{ ui.validation_badge("provisional", row.source.provisional_note) }}{% endif %}</span>
     <span>Série bruta: sem ajuste de proventos e desdobramentos; eventos corporativos ainda não carregados.</span>
     <span>Dias sem candle não são desenhados (sem interpolação).</span>
     <span>Candles: {{ chart.candles | length | integer }} {% if row.is_crypto %}dias UTC{% else %}pregões{% endif %}.</span>

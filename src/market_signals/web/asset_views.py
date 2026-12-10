@@ -106,7 +106,7 @@ def chart_payload(asset: Asset, source: Source, candles: list[StoredCandle]) -> 
                 "low": format_price(c.low),
                 "close": format_price(c.close),
                 "volume": format_price(c.volume) if crypto else format_integer(c.volume),
-                "source": source.name,
+                "source": source.display_name,
                 "available_at": format_datetime(c.available_at, with_utc=crypto),
                 "approximate": c.available_at_approximate,
                 "version": c.version,
@@ -120,7 +120,7 @@ def chart_payload(asset: Asset, source: Source, candles: list[StoredCandle]) -> 
         "quote_currency": asset.quote_currency,
         "utc_axis": crypto,
         "day_basis": DayBasis.UTC_DAY.value if crypto else DayBasis.B3_SESSION.value,
-        "source": source.name,
+        "source": source.display_name,
         "provisional": source.provisional,
         "candles": points,
     }

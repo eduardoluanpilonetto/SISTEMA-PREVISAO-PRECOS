@@ -23,13 +23,18 @@
 {%- endmacro %}
 
 {#- Estado de validação (D-09): não validado até a US-010; provisória para BTC/ETH (D-10). -#}
-{% macro validation_badge(status) -%}
+{#- Nome da fonte em qualquer tela: com a nota provisória quando a fonte exige (US-095, Q-17). -#}
+{% macro source_label(source) -%}
+{{ source.display_name }}{% if source.provisional and not source.note_in_label %} <span class="muted small" title="{{ source.provisional_note }}">(provisória)</span>{% endif %}
+{%- endmacro %}
+
+{% macro validation_badge(status, note=None) -%}
 {%- if status == "valid" -%}
 <span class="badge badge-ok"><span aria-hidden="true">✓</span> validado</span>
 {%- elif status == "quarantined" -%}
 <span class="badge badge-danger"><span aria-hidden="true">⛔</span> em quarentena</span>
 {%- elif status == "provisional" -%}
-<span class="badge badge-warn" title="Fonte provisória — exchange de referência ainda não definida (Q-17)"><span aria-hidden="true">◐</span> provisória</span>
+<span class="badge badge-warn" title="{{ note or 'Fonte provisória' }}"><span aria-hidden="true">◐</span> provisória</span>
 {%- else -%}
 <span class="badge badge-warn" title="A validação de qualidade (US-010) ainda não existe"><span aria-hidden="true">◌</span> não validado</span>
 {%- endif -%}

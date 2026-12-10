@@ -26,4 +26,5 @@ restrictions = "Somente visualização interna; termos sobre dados públicos nã
 series_type = "raw"
 provisional = true
 provisional_note = "fonte provisória — exchange de referência ainda não definida (Q-17)"
+note_in_label = true
 decided_in = "ADR-006"
