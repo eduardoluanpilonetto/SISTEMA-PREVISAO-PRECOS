@@ -235,3 +235,14 @@ def test_build_app_from_settings_uses_configured_host() -> None:
 
     app = build_app(Settings(web_host="127.0.0.1", web_port=8123))
     assert app.state.config == WebConfig(host="127.0.0.1", port=8123)
+
+
+def test_about_page_lists_catalog_sources_with_terms() -> None:
+    from market_signals.universe import load_universe
+
+    universe = load_universe()
+    html = local_client(create_app(WebConfig(), NoDataReader(), universe)).get("/sobre").text
+    for source in universe.sources.values():
+        assert source.name in html
+        assert source.terms_url in html
+    assert "provisória" in html

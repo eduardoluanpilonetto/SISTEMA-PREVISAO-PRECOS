@@ -1,0 +1,157 @@
+# Universo de ativos (RN-001, RF-001, US-005). Mudanças só por este arquivo versionado.
+# `id` é o identificador interno estável (nunca o ticker). Tickers têm vigência (`valid_from`).
+# Ativo removido: preencher `removed_on` (o histórico continua consultável; não recebe sinal).
+# Papel `universe` = universo de ações que recebe sinal; `visualization` = só visualização
+# (BTC/ETH provisórios, US-095), fora de qualquer universo de sinais.
+version = "2026-12-10.1"
+description = "Lista padrão de 15 ações da Q-06 (a confirmar com o fundador)."
+
+[[assets]]
+id = "petrobras_pn"
+name = "Petrobras PN"
+asset_class = "equity"
+role = "universe"
+market = "B3"
+quote_currency = "BRL"
+primary_source = "b3_cotahist"
+tickers = [{ symbol = "PETR4", valid_from = 1990-01-01 }]
+
+[[assets]]
+id = "vale_on"
+name = "Vale ON"
+asset_class = "equity"
+role = "universe"
+market = "B3"
+quote_currency = "BRL"
+primary_source = "b3_cotahist"
+tickers = [{ symbol = "VALE3", valid_from = 1990-01-01 }]
+
+[[assets]]
+id = "itau_unibanco_pn"
+name = "Itaú Unibanco PN"
+asset_class = "equity"
+role = "universe"
+market = "B3"
+quote_currency = "BRL"
+primary_source = "b3_cotahist"
+tickers = [{ symbol = "ITUB4", valid_from = 1990-01-01 }]
+
+[[assets]]
+id = "bradesco_pn"
+name = "Bradesco PN"
+asset_class = "equity"
+role = "universe"
+market = "B3"
+quote_currency = "BRL"
+primary_source = "b3_cotahist"
+tickers = [{ symbol = "BBDC4", valid_from = 1990-01-01 }]
+
+[[assets]]
+id = "banco_do_brasil_on"
+name = "Banco do Brasil ON"
+asset_class = "equity"
+role = "universe"
+market = "B3"
+quote_currency = "BRL"
+primary_source = "b3_cotahist"
+tickers = [{ symbol = "BBAS3", valid_from = 1990-01-01 }]
+
+[[assets]]
+id = "b3_on"
+name = "B3 ON"
+asset_class = "equity"
+role = "universe"
+market = "B3"
+quote_currency = "BRL"
+primary_source = "b3_cotahist"
+tickers = [{ symbol = "B3SA3", valid_from = 1990-01-01 }]
+
+[[assets]]
+id = "ambev_on"
+name = "Ambev ON"
+asset_class = "equity"
+role = "universe"
+market = "B3"
+quote_currency = "BRL"
+primary_source = "b3_cotahist"
+tickers = [{ symbol = "ABEV3", valid_from = 1990-01-01 }]
+
+[[assets]]
+id = "weg_on"
+name = "WEG ON"
+asset_class = "equity"
+role = "universe"
+market = "B3"
+quote_currency = "BRL"
+primary_source = "b3_cotahist"
+tickers = [{ symbol = "WEGE3", valid_from = 1990-01-01 }]
+
+[[assets]]
+id = "suzano_on"
+name = "Suzano ON"
+asset_class = "equity"
+role = "universe"
+market = "B3"
+quote_currency = "BRL"
+primary_source = "b3_cotahist"
+tickers = [{ symbol = "SUZB3", valid_from = 1990-01-01 }]
+
+[[assets]]
+id = "prio_on"
+name = "PRIO ON"
+asset_class = "equity"
+role = "universe"
+market = "B3"
+quote_currency = "BRL"
+primary_source = "b3_cotahist"
+tickers = [{ symbol = "PRIO3", valid_from = 1990-01-01 }]
+
+[[assets]]
+id = "localiza_on"
+name = "Localiza ON"
+asset_class = "equity"
+role = "universe"
+market = "B3"
+quote_currency = "BRL"
+primary_source = "b3_cotahist"
+tickers = [{ symbol = "RENT3", valid_from = 1990-01-01 }]
+
+[[assets]]
+id = "itausa_pn"
+name = "Itaúsa PN"
+asset_class = "equity"
+role = "universe"
+market = "B3"
+quote_currency = "BRL"
+primary_source = "b3_cotahist"
+tickers = [{ symbol = "ITSA4", valid_from = 1990-01-01 }]
+
+[[assets]]
+id = "gerdau_pn"
+name = "Gerdau PN"
+asset_class = "equity"
+role = "universe"
+market = "B3"
+quote_currency = "BRL"
+primary_source = "b3_cotahist"
+tickers = [{ symbol = "GGBR4", valid_from = 1990-01-01 }]
+
+[[assets]]
+id = "raia_drogasil_on"
+name = "Raia Drogasil ON"
+asset_class = "equity"
+role = "universe"
+market = "B3"
+quote_currency = "BRL"
+primary_source = "b3_cotahist"
+tickers = [{ symbol = "RADL3", valid_from = 1990-01-01 }]
+
+[[assets]]
+id = "equatorial_on"
+name = "Equatorial ON"
+asset_class = "equity"
+role = "universe"
+market = "B3"
+quote_currency = "BRL"
+primary_source = "b3_cotahist"
+tickers = [{ symbol = "EQTL3", valid_from = 1990-01-01 }]

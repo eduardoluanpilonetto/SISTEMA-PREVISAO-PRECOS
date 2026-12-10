@@ -1,0 +1,29 @@
+# Catálogo de fontes de dados (RN-007, US-005). Toda série gravada referencia um `id` daqui.
+# Fontes nunca são apagadas deste arquivo: candles antigos continuam apontando para elas.
+version = "2026-12-10.1"
+
+[[sources]]
+id = "b3_cotahist"
+name = "B3 — Séries Históricas (COTAHIST)"
+data_kind = "equity_ohlcv_d1"
+endpoint = "https://bvmf.bmfbovespa.com.br/InstDados/SerHist/COTAHIST_{D|M|A}....ZIP"
+terms_url = "https://www.b3.com.br/pt_br/termos-de-uso-e-protecao-de-dados/termos-de-uso"
+terms_read_on = 2026-12-10
+restrictions = "Uso interno de pesquisa. Reprodução e uso comercial exigem autorização ou licença de market data da B3 (RN-007)."
+series_type = "raw"
+provisional = true
+provisional_note = "Fonte escolhida no mini-spike (ADR-006); a US-002 confirma ou substitui."
+decided_in = "ADR-006"
+
+[[sources]]
+id = "binance_spot_public"
+name = "Binance — dados públicos de mercado (data-api.binance.vision)"
+data_kind = "crypto_ohlcv_d1"
+endpoint = "https://data-api.binance.vision/api/v3/klines"
+terms_url = "https://www.binance.com/en/terms"
+terms_read_on = 2026-12-10
+restrictions = "Somente visualização interna; termos sobre dados públicos não confirmados por escrito; nunca usada por modelo (D-10)."
+series_type = "raw"
+provisional = true
+provisional_note = "fonte provisória — exchange de referência ainda não definida (Q-17)"
+decided_in = "ADR-006"

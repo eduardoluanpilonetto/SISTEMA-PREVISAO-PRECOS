@@ -75,6 +75,16 @@ Para ver a trava funcionando, abra dois terminais e rode quase ao mesmo tempo:
 Código de saída: `0` sucesso ou ignorado por trava; `1` job falhou, banco indisponível ou fim da
 execução não gravado em `job_runs` (o log `job_finished` vale); `2` erro de uso/configuração.
 
+## Universo de ativos e catálogo de fontes
+
+- `config/universe.toml`: ativos do universo (15 ações da lista padrão da Q-06) com id interno
+  estável, tickers com vigência (`valid_from`) e `removed_on` para retirar um ativo sem perder o
+  histórico. Ativos `role = "visualization"` (BTC/ETH provisórios) nunca recebem sinal.
+- `config/sources.toml`: catálogo de fontes (RN-007) com endpoint, termos (link e data da
+  leitura), restrições e a marca "provisória". Fontes nunca são apagadas.
+- Os dois arquivos são validados ao carregar; configuração inválida interrompe a execução. O
+  SHA-256 dos dois é gravado em `job_runs.runtime.universe_config_sha256` em toda execução.
+
 ## Interface web (uso interno)
 
 ```powershell
@@ -213,7 +223,8 @@ Para refazer do zero: `docker compose down -v` (**apaga o volume do banco**; só
 ## Estrutura
 
 ```
-src/market_signals/   código (config, tempo, logs, banco, executor de jobs, CLI)
+src/market_signals/   código (config, tempo, logs, banco, executor de jobs, CLI, coleta, interface web)
+config/               universo de ativos e catálogo de fontes (versionados)
 migrations/           migrações Alembic (fonte da verdade do schema)
 tests/unit/           testes sem banco
 tests/integration/    testes com PostgreSQL (marcador db)

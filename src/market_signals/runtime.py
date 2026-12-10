@@ -55,6 +55,8 @@ def _git_dirty(root: Path) -> bool | None:
 
 @lru_cache(maxsize=1)
 def runtime_info() -> dict[str, Any]:
+    from market_signals.universe import config_sha256
+
     return {
         "app_version": __version__,
         "python_version": sys.version.split()[0],
@@ -64,4 +66,6 @@ def runtime_info() -> dict[str, Any]:
         # Corridas oficiais (sinais, backtest) deverão recusar árvore suja (histórias futuras).
         "git_dirty": _git_dirty(PROJECT_ROOT),
         "lockfile_sha256": _lockfile_sha256(PROJECT_ROOT),
+        # Hash do catálogo de fontes + universo usados pela execução (RF-001, US-005).
+        "universe_config_sha256": config_sha256(),
     }

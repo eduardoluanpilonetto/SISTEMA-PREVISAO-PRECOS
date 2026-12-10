@@ -20,6 +20,7 @@ from fastapi.templating import Jinja2Templates
 
 from market_signals import __version__
 from market_signals.logging_setup import get_logger
+from market_signals.universe import Universe
 from market_signals.web import formatting, texts
 from market_signals.web.read_model import GlobalStatusReader
 from market_signals.web.sections import SECTIONS, SECTIONS_BY_SLUG, Section
@@ -65,11 +66,14 @@ def build_templates() -> Jinja2Templates:
     return templates
 
 
-def create_app(config: WebConfig, reader: GlobalStatusReader) -> FastAPI:
+def create_app(
+    config: WebConfig, reader: GlobalStatusReader, universe: Universe | None = None
+) -> FastAPI:
     log = get_logger("market_signals.web")
     app = FastAPI(title="Sinais — interface interna", docs_url=None, redoc_url=None)
     app.state.config = config
     app.state.reader = reader
+    app.state.universe = universe
     templates = build_templates()
     app.state.templates = templates
     app.mount("/static", StaticFiles(directory=str(WEB_DIR / "static")), name="static")
@@ -104,7 +108,8 @@ def create_app(config: WebConfig, reader: GlobalStatusReader) -> FastAPI:
 
     @app.get("/sobre", response_class=HTMLResponse)
     def about(request: Request) -> Response:
-        return render(request, "about.html", None, {"sources": []})
+        sources = list(universe.sources.values()) if universe else []
+        return render(request, "about.html", None, {"sources": sources})
 
     add_under_construction_routes(app, [s.slug for s in SECTIONS])
     return app
