@@ -1326,7 +1326,8 @@ _(nenhuma)_
 | Parecer US-001, adendo b07c56b | **N3** (IMPORTANTE): redator de segredos por nome de campo, chave entre aspas, `bearer` minúsculo, `%3D` e `@` em senha de URL | Antes da primeira chamada a API externa (US-093) | **US-091** |
 | Parecer US-001 | Achados **5** e **6** (fundador) | Antes do aceite da US-001 | US-001 |
 | Parecer US-001 | Achado **7** (execuções órfãs `running`) e **N5** (perda de trava não gravada) | Antes de qualquer métrica sobre `job_runs` | US-039 / US-053 (a US-098 exibe `running` sem classificar) |
-| Parecer US-001, adendo b07c56b | **N2** (gatilhos que não disparam, UPDATE por coluna) e **N4** (`git_dirty` ignora arquivos não versionados) | N2 antes da US-036; N4 antes do primeiro treino (US-023) | Opcionais na US-091; senão US-036 e US-022 |
+| Parecer US-001, adendo b07c56b | **N2** (gatilhos que não disparam, UPDATE por coluna) e **N4** (`git_dirty` ignora arquivos não versionados) | N2 antes da US-036; N4 antes do primeiro treino (US-023) | Opcionais na US-091; senão US-036 e US-022 (engenheiro: N2 e N4 implementados na US-091, aguardam parecer) |
+| Spike US-093 (ADR-006), engenheiro | **Riscos e dúvidas novas:** (1) termos da Binance para dados públicos não confirmados por escrito (aceitável só para visualização interna); (2) Yahoo Finance não serve nem como secundária automática (termos proíbem coleta automatizada; série ajustada por desdobramentos) — a RN-009 precisa de outra secundária; (3) carga desde 2010 pela B3 = ~17 arquivos anuais (~1,5 GB, uma vez, com cache); (4) confirmar se o modelo usa volume em quantidade (`QUATOT`) ou financeiro (`VOLTOT`); ambos são gravados | Antes da US-002/US-003 terminarem | US-002, US-003 |
 
 ---
 

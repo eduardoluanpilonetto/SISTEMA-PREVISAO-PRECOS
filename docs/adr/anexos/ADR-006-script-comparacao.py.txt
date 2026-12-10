@@ -1,0 +1,49 @@
+"""Spike US-093: compara COTAHIST (B3) x Yahoo e Binance x OKX, nov/2026."""
+import io, json, sys, zipfile, urllib.request, time
+from datetime import datetime, UTC, timedelta, date
+from decimal import Decimal
+zpath = sys.argv[1]
+TICKERS = ["PETR4", "VALE3", "ITUB4"]
+b3 = {}
+with zipfile.ZipFile(zpath) as z:
+    with z.open(z.namelist()[0]) as f:
+        for raw in io.TextIOWrapper(f, encoding="latin-1"):
+            if raw[:2] != "01": continue
+            tk = raw[12:24].strip()
+            if tk in TICKERS and raw[10:12] == "02" and raw[24:27] == "010":
+                d = raw[2:10]
+                p = lambda a, b: Decimal(int(raw[a:b])) / 100
+                b3[(tk, d)] = dict(o=p(56,69), h=p(69,82), l=p(82,95), c=p(108,121), v=int(raw[152:170]), fat=int(raw[210:217]))
+def get(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    return json.loads(urllib.request.urlopen(req, timeout=30).read())
+p1 = int(datetime(2026,11,1,tzinfo=UTC).timestamp()); p2 = int(datetime(2026,12,1,tzinfo=UTC).timestamp())
+rows = []
+for tk in TICKERS:
+    j = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{tk}.SA?period1={p1}&period2={p2}&interval=1d")
+    r = j["chart"]["result"][0]; q = r["indicators"]["quote"][0]
+    for i, ts in enumerate(r["timestamp"]):
+        d = (datetime.fromtimestamp(ts, UTC) - timedelta(hours=3)).strftime("%Y%m%d")
+        yc = q["close"][i]; yv = q["volume"][i]
+        b = b3.get((tk, d))
+        if b is None or yc is None:
+            rows.append((tk, d, None, yc, None)); continue
+        diff = (Decimal(str(round(yc, 4))) - b["c"]) / b["c"] * 100
+        rows.append((tk, d, b["c"], round(yc, 4), float(round(diff, 4)), b["v"], yv, b["fat"]))
+    time.sleep(1)
+missing_y = sorted(set(d for (t, d) in b3 if t == TICKERS[0]) - set(r[1] for r in rows if r[0]==TICKERS[0]))
+print("B3 days without Yahoo row (PETR4):", missing_y)
+for r in rows: print(r)
+# crypto
+s = int(datetime(2026,11,1,tzinfo=UTC).timestamp()*1000); e = int(datetime(2026,11,30,tzinfo=UTC).timestamp()*1000)
+for sym, inst in [("BTCUSDT","BTC-USDT"),("ETHUSDT","ETH-USDT")]:
+    bn = get(f"https://data-api.binance.vision/api/v3/klines?symbol={sym}&interval=1d&startTime={s}&endTime={e}")
+    ok = get(f"https://www.okx.com/api/v5/market/history-candles?instId={inst}&bar=1Dutc&before={s-1}&after={e+86400000}&limit=100")["data"]
+    okm = {int(r[0]): Decimal(r[4]) for r in ok}
+    mx = Decimal(0)
+    for k in bn:
+        c = Decimal(k[4]); oc = okm.get(k[0])
+        if oc is None: print(sym, k[0], "sem OKX"); continue
+        d = abs(oc - c) / c * 100; mx = max(mx, d)
+        print(sym, datetime.fromtimestamp(k[0]/1000, UTC).date(), c, oc, round(d, 4))
+    print(sym, "max diff %", round(mx, 4), "n", len(bn))
