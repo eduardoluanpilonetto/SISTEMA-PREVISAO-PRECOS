@@ -26,7 +26,12 @@ from sqlalchemy import Connection, text
 _IDENTIFIER = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
 
 # Registro central de tabelas somente-inserção.
-IMMUTABLE_TABLES: frozenset[str] = frozenset()
+IMMUTABLE_TABLES: frozenset[str] = frozenset(
+    {
+        "candle_versions",  # US-008: versões de candles ponto no tempo (RN-006)
+        "candle_validations",  # US-008/US-010: decisões de validação sobre versões
+    }
+)
 
 # Tabelas que o papel da aplicação pode alterar, cada uma com a justificativa.
 MUTABLE_TABLES: dict[str, str] = {

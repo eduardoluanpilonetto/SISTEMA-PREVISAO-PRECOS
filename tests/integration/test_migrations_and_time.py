@@ -14,16 +14,32 @@ from tests.conftest import DbHandle
 pytestmark = pytest.mark.db
 
 
+def _head_revision() -> str:
+    from alembic.script import ScriptDirectory
+
+    from market_signals.db.migrate import alembic_config
+
+    head = ScriptDirectory.from_config(alembic_config("sinais_app")).get_current_head()
+    assert head is not None
+    return head
+
+
 def test_upgrade_creates_job_runs_and_records_revision(migrated_db: DbHandle) -> None:
     with migrated_db.owner_engine.connect() as conn:
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0002"
+        version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+    assert version == _head_revision()
     assert "job_runs" in inspect(migrated_db.owner_engine).get_table_names()
 
 
 def test_schema_module_mirrors_migrations(migrated_db: DbHandle) -> None:
-    db_columns = {c["name"] for c in inspect(migrated_db.owner_engine).get_columns("job_runs")}
-    assert db_columns == {c.name for c in job_runs.columns}
-    assert set(metadata.tables) <= set(inspect(migrated_db.owner_engine).get_table_names())
+    inspector = inspect(migrated_db.owner_engine)
+    assert set(metadata.tables) <= set(inspector.get_table_names())
+    for name, table in metadata.tables.items():
+        db_columns = {c["name"] for c in inspector.get_columns(name)}
+        assert db_columns == {c.name for c in table.columns}, name
+    assert {c.name for c in job_runs.columns} <= {
+        c["name"] for c in inspector.get_columns("job_runs")
+    }
 
 
 def test_no_timestamp_without_time_zone_columns(migrated_db: DbHandle) -> None:

@@ -210,3 +210,12 @@ def test_config_hash_changes_with_content(config_copy: Path) -> None:
 
 def test_job_runtime_records_universe_config_hash() -> None:
     assert runtime_info()["universe_config_sha256"] == config_sha256()
+
+
+def test_config_hash_ignores_line_endings(config_copy: Path) -> None:
+    path = config_copy / "universe.toml"
+    lf = path.read_bytes().replace(b"\r\n", b"\n")
+    path.write_bytes(lf)
+    hash_lf = config_sha256(config_copy)
+    path.write_bytes(lf.replace(b"\n", b"\r\n"))
+    assert config_sha256(config_copy) == hash_lf

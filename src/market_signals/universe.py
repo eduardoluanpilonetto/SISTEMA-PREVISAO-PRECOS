@@ -270,13 +270,15 @@ def load_universe(config_dir: Path = CONFIG_DIR) -> Universe:
 
 
 def config_sha256(config_dir: Path = CONFIG_DIR) -> str | None:
-    """SHA-256 do catálogo + universo (bytes exatos dos arquivos). None se faltar arquivo."""
+    """SHA-256 do catálogo + universo (conteúdo com fim de linha LF). None se faltar arquivo."""
     digest = hashlib.sha256()
     for name in (SOURCES_FILE, UNIVERSE_FILE):
         path = config_dir / name
         if not path.is_file():
             return None
-        digest.update(name.encode() + b"\0" + path.read_bytes() + b"\0")
+        # Fim de linha normalizado: o mesmo conteúdo dá o mesmo hash no Windows e no Linux.
+        content = path.read_bytes().replace(b"\r\n", b"\n")
+        digest.update(name.encode() + b"\0" + content + b"\0")
     return digest.hexdigest()
 
 
