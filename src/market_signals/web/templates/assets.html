@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block content %}
+<p class="lead">Ativos cadastrados no universo (<code>config/universe.toml</code>), com o último fechamento bruto coletado e a origem de cada dado. Lista fixa, não editável. Clique em um ativo para abrir o gráfico.</p>
+
+<section class="panel">
+  <div class="table-tools">
+    <label>Classe
+      <select data-filter-table="tabela-ativos" data-filter-attr="classe">
+        <option value="">todas</option>
+        <option value="equity">Ações</option>
+        <option value="crypto">Cripto</option>
+      </select>
+    </label>
+    <label>Buscar <input type="search" data-search-table="tabela-ativos" placeholder="ticker ou nome"></label>
+  </div>
+  <div class="table-wrap">
+  <table class="data-table" id="tabela-ativos" data-sortable>
+    <thead>
+      <tr>
+        <th data-sort="text">Ativo</th>
+        <th data-sort="text">Classe</th>
+        <th data-sort="number" class="num">Último fechamento (bruto)</th>
+        <th data-sort="text">Pregão / dia</th>
+        <th data-sort="number" class="num" title="{{ texts.RAW_SERIES_LABEL }}">Variação<br><span class="muted small">{{ texts.RAW_SERIES_LABEL }}</span></th>
+        <th data-sort="text">Fonte</th>
+        <th data-sort="text">Coletado em</th>
+        <th data-sort="text">Validação</th>
+      </tr>
+    </thead>
+    {% for group, items in rows | groupby("group") %}
+    <tbody>
+      <tr class="group-row"><td colspan="8">{{ group }}</td></tr>
+      {% for row in items %}
+      <tr data-classe="{{ row.asset.asset_class.value }}" data-href="/ativos/{{ row.asset.id }}" data-testid="asset-row">
+        <td data-sort-value="{{ row.symbol }}">
+          <a href="/ativos/{{ row.asset.id }}" class="ticker">{{ row.symbol }}</a>
+          <div class="muted small">{{ row.asset.name }}</div>
+        </td>
+        <td>{{ row.class_label }}</td>
+        {% if row.last %}
+        <td class="num" data-sort-value="{{ row.last.close }}">{{ row.last.close | price }} <span class="muted small">{{ row.asset.quote_currency }}</span></td>
+        <td data-sort-value="{{ row.last.session_date.isoformat() }}">{{ row.last.session_date | date_br }}{% if row.is_crypto %} <span class="muted small">(dia UTC)</span>{% endif %}</td>
+        <td class="num" data-sort-value="{{ row.change_pct if row.change_pct is not none else '' }}"
+            {% if row.previous %}title="Sobre o fechamento anterior armazenado, de {{ row.previous.session_date | date_br }} ({{ row.previous.close | price }})"{% endif %}>
+          {{ ui.change(row.change_pct) }}
+        </td>
+        <td>{{ row.source.name }}</td>
+        <td data-sort-value="{{ row.last.collected_at.isoformat() }}">{{ row.last.collected_at | datetime_br(with_utc=row.is_crypto) }}</td>
+        <td data-sort-value="{{ row.validation }}">{{ ui.validation_badge(row.validation) }}
+          {% if row.validation == "provisional" %}<div class="muted small">{{ row.source.provisional_note }}</div>{% endif %}</td>
+        {% else %}
+        <td class="num muted" data-sort-value="">sem dados coletados</td>
+        <td class="muted">—</td>
+        <td class="num muted" data-sort-value="">—</td>
+        <td>{{ row.source.name }}</td>
+        <td class="muted">—</td>
+        <td class="muted">—</td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% endfor %}
+  </table>
+  </div>
+  <p class="muted small">Preços brutos, sem ajuste de proventos e desdobramentos (eventos corporativos ainda não carregados). Variação calculada no servidor sobre o fechamento anterior armazenado. "Não validado": a validação de qualidade (US-010) ainda não existe; esses preços não são usados por nenhum modelo.</p>
+</section>
+{% endblock %}

@@ -20,9 +20,9 @@ from fastapi.templating import Jinja2Templates
 
 from market_signals import __version__
 from market_signals.logging_setup import get_logger
-from market_signals.universe import Universe
+from market_signals.universe import Universe, default_universe
 from market_signals.web import formatting, texts
-from market_signals.web.read_model import GlobalStatusReader
+from market_signals.web.read_model import MarketReader
 from market_signals.web.sections import SECTIONS, SECTIONS_BY_SLUG, Section
 
 WEB_DIR = Path(__file__).resolve().parent
@@ -67,8 +67,11 @@ def build_templates() -> Jinja2Templates:
 
 
 def create_app(
-    config: WebConfig, reader: GlobalStatusReader, universe: Universe | None = None
+    config: WebConfig, reader: MarketReader, universe: Universe | None = None
 ) -> FastAPI:
+    from market_signals.web import pages
+
+    universe = universe or default_universe()
     log = get_logger("market_signals.web")
     app = FastAPI(title="Sinais — interface interna", docs_url=None, redoc_url=None)
     app.state.config = config
@@ -108,10 +111,10 @@ def create_app(
 
     @app.get("/sobre", response_class=HTMLResponse)
     def about(request: Request) -> Response:
-        sources = list(universe.sources.values()) if universe else []
-        return render(request, "about.html", None, {"sources": sources})
+        return render(request, "about.html", None, {"sources": list(universe.sources.values())})
 
-    add_under_construction_routes(app, [s.slug for s in SECTIONS])
+    implemented = pages.register(app)
+    add_under_construction_routes(app, [s.slug for s in SECTIONS if s.slug not in implemented])
     return app
 
 
@@ -119,7 +122,7 @@ def render(
     request: Request, template: str, section: Section | None, context: dict[str, Any]
 ) -> Response:
     app = request.app
-    reader: GlobalStatusReader = app.state.reader
+    reader: MarketReader = app.state.reader
     templates: Jinja2Templates = app.state.templates
     base = {
         "section": section,

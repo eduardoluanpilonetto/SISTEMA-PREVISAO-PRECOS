@@ -6,10 +6,13 @@ from html.parser import HTMLParser
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-# Identificadores de requisito/história e termos fixos que podem conter dígitos sem serem dados.
+# Identificadores de requisito/história, tickers, datas e termos fixos: contêm dígitos sem serem
+# valores de preço, métrica ou sinal.
 _ALLOWED_DIGITS = re.compile(
     r"\b(?:US|RN|RF|RNF|ADR|Q|D|G|C)-?\d+(?:\s*[\u2013-]\s*[A-Z]?\d+)?\b"
     r"|\btop 100\b|\bApache 2\.0\b|\bD1\b|\bT\+1\b"
+    # Tickers e nomes (não são valores): PETR4, B3SA3, B3, api/v3; datas de leitura de termos.
+    r"|\b[A-Z][A-Z0-9]{2,4}\d{1,2}\b|\bB3\b|/v3/|\b\d{2}/\d{2}/\d{4}\b"
 )
 
 

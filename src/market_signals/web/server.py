@@ -3,14 +3,27 @@
 from fastapi import FastAPI
 
 from market_signals.config import Settings
+from market_signals.db.engine import build_engine
+from market_signals.logging_setup import get_logger
 from market_signals.universe import default_universe
 from market_signals.web.app import WebConfig, create_app
-from market_signals.web.read_model import NoDataReader
+from market_signals.web.read_model import MarketReader, NoDataReader, SqlReader
 
 
 def build_app(settings: Settings) -> FastAPI:
     config = WebConfig(host=settings.web_host, port=settings.web_port)
-    return create_app(config, NoDataReader(), default_universe())
+    universe = default_universe()
+    reader: MarketReader
+    if settings.database_url is not None and settings.database_url.get_secret_value():
+        engine = build_engine(settings.database_url.get_secret_value())
+        reader = SqlReader(engine, {s.id: s.name for s in universe.sources.values()})
+    else:
+        get_logger("market_signals.web").warning(
+            "web_without_database",
+            reason="SINAIS_DATABASE_URL não definida: a interface mostra o banco como vazio",
+        )
+        reader = NoDataReader()
+    return create_app(config, reader, universe)
 
 
 def serve(settings: Settings) -> None:  # pragma: no cover - laço do servidor, testado à mão

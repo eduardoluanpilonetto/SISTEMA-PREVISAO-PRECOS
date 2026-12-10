@@ -163,7 +163,7 @@ _AS_OF_SQL = """
 """
 
 
-def _row_to_candle(row: Row[Any]) -> StoredCandle:
+def row_to_candle(row: Row[Any]) -> StoredCandle:
     data = row._asdict()
     return StoredCandle(
         id=data["id"],
@@ -294,7 +294,7 @@ class CandleStore:
             "end": end or date.max,
         }
         with self._engine.connect() as conn:
-            return [_row_to_candle(row) for row in conn.execute(text(sql), params)]
+            return [row_to_candle(row) for row in conn.execute(text(sql), params)]
 
     def as_of(
         self,
@@ -343,4 +343,4 @@ class CandleStore:
         )
         with self._engine.connect() as conn:
             rows = conn.execute(sql, {"a": asset_id, "s": source_id, "d": session_date})
-            return [_row_to_candle(row) for row in rows]
+            return [row_to_candle(row) for row in rows]
