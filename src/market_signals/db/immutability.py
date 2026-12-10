@@ -159,10 +159,26 @@ def classification_violations(
             problems += [
                 f"{table}: papel {app_role} tem {privilege} fora de MUTABLE_TABLES"
                 for privilege in app_role_mutation_privileges(
-                    conn, table, app_role, ("UPDATE", "DELETE")
+                    conn, table, app_role, ("UPDATE", "DELETE", "TRUNCATE")
                 )
             ]
+    for schema, table in tables_outside_public(conn):
+        problems.append(
+            f"{schema}.{table}: tabela fora do schema public (não coberta pela classificação)"
+        )
     return problems
+
+
+def tables_outside_public(conn: Connection) -> list[tuple[str, str]]:
+    """Tabelas em schemas de usuário diferentes de `public` (a classificação só cobre `public`)."""
+    rows = conn.execute(
+        text(
+            "SELECT schemaname, tablename FROM pg_tables WHERE schemaname NOT IN "
+            "('public', 'pg_catalog', 'information_schema') AND schemaname NOT LIKE 'pg\\_%' "
+            "ORDER BY 1, 2"
+        )
+    ).all()
+    return [(r[0], r[1]) for r in rows]
 
 
 def tables_with_forbid_mutation_trigger(conn: Connection) -> set[str]:

@@ -144,6 +144,7 @@ Por variáveis de ambiente (prefixo `SINAIS_`) ou pelo arquivo `.env` local. Mod
 | `SINAIS_DB_OWNER_PASSWORD`, `SINAIS_DB_APP_PASSWORD`, `SINAIS_DB_PORT` | Usadas pelo `docker compose` ao criar o banco |
 | `SINAIS_LOG_DIR`, `SINAIS_LOG_LEVEL` | Pasta e nível dos logs (padrão `var/logs`, `INFO`) |
 | `SINAIS_WEB_HOST`, `SINAIS_WEB_PORT` | Endereço da interface (padrão `127.0.0.1`, `8000`) |
+| `SINAIS_WEB_ALLOWED_HOSTS` | Nomes aceitos no cabeçalho Host quando a interface é exposta na rede (separados por vírgula); sem eles, só endereços locais e o próprio `SINAIS_WEB_HOST` |
 
 Segredos ficam só no `.env` ou em variáveis de ambiente. O `.gitignore` bloqueia `.env`,
 dados (`var/`, `data/`), logs e backups.

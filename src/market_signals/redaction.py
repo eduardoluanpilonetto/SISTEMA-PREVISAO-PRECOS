@@ -13,7 +13,11 @@ Falsos positivos inofensivos são aceitos (ex.: `primary_key=***`).
 """
 
 import re
+import uuid
 from collections.abc import Mapping, MutableMapping
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
+from enum import Enum
 from typing import Any
 
 MASK = "***"
@@ -26,7 +30,7 @@ _SENSITIVE_KEYS = (
 _SENSITIVE_NAME = re.compile(rf"[\w.-]*?(?:{_SENSITIVE_KEYS})", re.IGNORECASE)
 
 # Último `@` antes do primeiro `/` do endereço: cobre senha com `@`.
-_URL_CREDENTIALS = re.compile(r"(?P<prefix>[a-zA-Z][a-zA-Z0-9+.\-]*://[^:/@\s]+:)[^/\s]+@")
+_URL_CREDENTIALS = re.compile(r"(?P<prefix>[a-zA-Z][a-zA-Z0-9+.\-]*://[^:/@\s]+:)\S+@")
 _SEPARATOR = r"(?:[=:]|%3[Dd]|%3[Aa])"
 _KEY_VALUE = re.compile(
     rf"(?P<prefix>(?<![\w.-])[\"']?[\w.-]*?(?:{_SENSITIVE_KEYS})[\"']?\s*{_SEPARATOR}\s*[\"']?)"
@@ -34,7 +38,8 @@ _KEY_VALUE = re.compile(
     re.IGNORECASE,
 )
 _AUTH_HEADER = re.compile(
-    r"(?P<prefix>\b(?:Bearer|Basic|Token)\s+)[A-Za-z0-9._~+/=\-]+", re.IGNORECASE
+    r"(?P<prefix>\b(?:Bearer|Basic|Token|ApiKey|Api-Key|Digest)\s+)[A-Za-z0-9._~+/=\-]+",
+    re.IGNORECASE,
 )
 
 
@@ -48,7 +53,13 @@ def is_sensitive_name(name: object) -> bool:
     return isinstance(name, str) and _SENSITIVE_NAME.fullmatch(name) is not None
 
 
+# Tipos que o renderizador JSON escreve sem texto livre: ficam como estão.
+_SAFE_SCALARS = (bool, int, float, Decimal, date, datetime, time, timedelta, uuid.UUID, Enum)
+
+
 def redact_value(value: Any) -> Any:
+    if value is None or isinstance(value, _SAFE_SCALARS):
+        return value
     if isinstance(value, str):
         return redact(value)
     if isinstance(value, Mapping):
@@ -56,9 +67,18 @@ def redact_value(value: Any) -> Any:
             k: (MASK if is_sensitive_name(k) and v is not None else redact_value(v))
             for k, v in value.items()
         }
-    if isinstance(value, list | tuple):
-        return type(value)(redact_value(v) for v in value)
-    return value
+    if isinstance(value, list | tuple | set | frozenset):
+        # Par (nome, valor), como cabeçalhos HTTP em lista: mascara o valor pelo nome.
+        if isinstance(value, list | tuple) and len(value) == 2 and is_sensitive_name(value[0]):
+            return [value[0], MASK] if isinstance(value, list) else (value[0], MASK)
+        items = [redact_value(v) for v in value]
+        return items if isinstance(value, set | frozenset) else type(value)(items)
+    if isinstance(value, BaseException):
+        return redact(f"{type(value).__name__}: {value}")
+    if isinstance(value, bytes | bytearray):
+        return redact(repr(bytes(value)))
+    # Objeto desconhecido (ex.: resposta HTTP): o renderizador usaria repr sem redação.
+    return redact(repr(value))
 
 
 def redact_event(

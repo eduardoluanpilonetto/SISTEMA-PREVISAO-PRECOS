@@ -137,6 +137,28 @@ def test_negative_control_delete_outside_mutable_fails(
     assert "probe_del: papel sinais_app_test tem DELETE fora de MUTABLE_TABLES" in problems
 
 
+def test_negative_control_truncate_outside_mutable_fails(
+    head_db: DbHandle, scratch: Connection
+) -> None:
+    """Achado 9 (M1A): TRUNCATE também é privilégio de alteração."""
+    scratch.execute(text("CREATE TABLE probe_trunc (id int)"))
+    scratch.execute(text(f"GRANT TRUNCATE ON probe_trunc TO {head_db.app_role}"))
+    problems = classification_violations(
+        scratch, head_db.app_role, immutable=IMMUTABLE_TABLES | {"probe_trunc"}
+    )
+    assert "probe_trunc: papel sinais_app_test tem TRUNCATE fora de MUTABLE_TABLES" in problems
+
+
+def test_negative_control_table_outside_public_schema_fails(
+    head_db: DbHandle, scratch: Connection
+) -> None:
+    """Achado 9 (M1A): tabela em outro schema escaparia da classificação."""
+    scratch.execute(text("CREATE SCHEMA probe_schema"))
+    scratch.execute(text("CREATE TABLE probe_schema.hidden (id int)"))
+    problems = classification_violations(scratch, head_db.app_role)
+    assert any(p.startswith("probe_schema.hidden: tabela fora do schema public") for p in problems)
+
+
 def test_negative_control_mutable_table_without_reason_fails(
     head_db: DbHandle, scratch: Connection
 ) -> None:

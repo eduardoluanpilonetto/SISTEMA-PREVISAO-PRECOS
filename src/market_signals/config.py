@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     # Interface web (RN-036): só loopback por padrão; outro endereço exige configuração explícita.
     web_host: str = Field(default="127.0.0.1")
     web_port: int = Field(default=8000, ge=1, le=65535)
+    # Nomes extras aceitos no cabeçalho Host quando exposta (separados por vírgula).
+    web_allowed_hosts: str = Field(default="")
     log_level: str = Field(default="INFO")
 
 

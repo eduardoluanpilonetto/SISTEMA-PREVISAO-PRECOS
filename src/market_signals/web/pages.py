@@ -78,7 +78,7 @@ def health_page(
     request: Request,
     job: str | None = None,
     status: str | None = None,
-    page: int = Query(1, ge=1),
+    page: int = Query(1, ge=1, le=1_000_000),
     page_size: int = Query(20, ge=1, le=200),
 ) -> Response:
     now = utc_now()
@@ -86,6 +86,8 @@ def health_page(
     job = job or None
     status = status if status in STATUS_LABELS else None
     runs = reader.job_runs(job_name=job, status=status, page=page, page_size=page_size)
+    if runs.page > runs.pages:  # página além do fim: mostra a última (achado 10)
+        runs = reader.job_runs(job_name=job, status=status, page=runs.pages, page_size=page_size)
 
     def page_url(n: int) -> str:
         params = {"job": job or "", "status": status or "", "page": n, "page_size": page_size}

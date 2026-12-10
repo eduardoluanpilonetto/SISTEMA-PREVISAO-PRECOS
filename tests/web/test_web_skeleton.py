@@ -129,14 +129,27 @@ def test_exposed_config_logs_warning_and_shows_banner_everywhere(tmp_path: Path)
     from market_signals.logging_setup import configure_logging
 
     configure_logging(tmp_path)
-    app = create_app(WebConfig(host="0.0.0.0"), NoDataReader())  # noqa: S104 - teste da faixa
+    config = WebConfig(host="0.0.0.0", allowed_hosts=("192.168.0.10",))  # noqa: S104 - teste
+    app = create_app(config, NoDataReader())
     records = read_log_records(tmp_path)
     assert any(r["event"] == "web_exposed_on_network" and r["level"] == "warning" for r in records)
     client = TestClient(app, base_url="http://192.168.0.10:8000", client=("192.168.0.20", 1))
     for path in all_paths():
         html = client.get(path).text
         assert NETWORK_BANNER in html, path
+    # Achado 15 (M1A): Host continua validado no modo exposto (DNS rebinding).
+    rebinding = TestClient(app, base_url="http://attacker.example:8000", client=("192.168.0.20", 1))
+    assert rebinding.get("/ativos").status_code == 400
     logging.getLogger().handlers.clear()
+
+
+def test_security_headers_on_every_response(client: TestClient) -> None:
+    for path in ("/ativos", "/static/css/app.css", "/nao-existe"):
+        headers = client.get(path).headers
+        assert headers["X-Frame-Options"] == "DENY"
+        assert headers["X-Content-Type-Options"] == "nosniff"
+        assert "default-src 'self'" in headers["Content-Security-Policy"]
+        assert "frame-ancestors 'none'" in headers["Content-Security-Policy"]
 
 
 # --- Componentes ---

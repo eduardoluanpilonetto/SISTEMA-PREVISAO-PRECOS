@@ -16,7 +16,11 @@ def source_display_names(universe: Universe) -> dict[str, str]:
 
 
 def build_app(settings: Settings) -> FastAPI:
-    config = WebConfig(host=settings.web_host, port=settings.web_port)
+    config = WebConfig(
+        host=settings.web_host,
+        port=settings.web_port,
+        allowed_hosts=tuple(h.strip() for h in settings.web_allowed_hosts.split(",") if h.strip()),
+    )
     universe = default_universe()
     reader: MarketReader
     if settings.database_url is not None and settings.database_url.get_secret_value():

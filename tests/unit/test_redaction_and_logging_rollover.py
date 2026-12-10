@@ -143,12 +143,35 @@ def test_n3_url_password_with_at_sign_is_fully_masked() -> None:
     assert result == "postgresql://u:***@db.local:5432/sinais"
 
 
-def test_n3_error_message_persisted_is_redacted() -> None:
-    """`job_runs.error_message` passa pelo mesmo redator (runner usa `redact`)."""
-    from market_signals.jobs.runner import MAX_ERROR_MESSAGE_LENGTH
+def test_n3_error_message_and_details_persisted_by_runner_are_redacted() -> None:
+    """Achados 8 e 11 (M1A): pelo JobRunner real, error_message e details saem redigidos."""
+    from market_signals.jobs.lock import InMemoryLock
+    from market_signals.jobs.repository import InMemoryJobRunRepository
+    from market_signals.jobs.runner import JobContext, JobResult, JobRunner
 
-    raw = "HTTPError: params={'apikey': '" + "QQQ777" + "'}"
-    assert "QQQ777" not in redact(raw)[:MAX_ERROR_MESSAGE_LENGTH]
+    repository = InMemoryJobRunRepository()
+    runner = JobRunner(InMemoryLock(), repository)
+
+    def failing(ctx: JobContext) -> JobResult:
+        raise RuntimeError("HTTPError: params={'apikey': '" + "QQQ777" + "'}")
+
+    def partial(ctx: JobContext) -> JobResult:
+        url = "https://x/y?" + "tok" + "en=" + "TTT888"
+        sensitive_field = "api" + "_key"
+        return JobResult(
+            1,
+            details={"assets": {"a": {"error": url}}, sensitive_field: "KKK" + "999"},
+            failure_message="falha parcial",
+        )
+
+    for job in (failing, partial):
+        outcome = runner.run("t.job", job)
+        assert outcome.run_id is not None
+        record = repository.get(outcome.run_id)
+        assert record is not None
+        persisted = f"{record.error_message} {record.details}"
+        for secret in ("QQQ777", "TTT888", "KKK999"):
+            assert secret not in persisted
 
 
 @pytest.mark.parametrize(
@@ -172,3 +195,45 @@ def test_redact_value_masks_by_name_but_keeps_none() -> None:
         "secret": "***",
         "n": 1,
     }
+
+
+@pytest.mark.parametrize(
+    ("value", "secret"),
+    [
+        (RuntimeError("falhou em https://x/y?apikey=" + "SECRET1"), "SECRET1"),
+        ([("x-api-key", "SECRET2"), ("accept", "json")], "SECRET2"),
+        (b"token=" + b"SECRET3", "SECRET3"),
+        ({"token=" + "SECRET4"}, "SECRET4"),
+        ("postgresql://u:" + "pa/ss" + "@host/db", "pa/ss"),
+        ("Authorization: ApiKey " + "SECRET6", "SECRET6"),
+    ],
+    ids=["excecao", "pares-cabecalho", "bytes", "set", "senha-com-barra", "apikey-header"],
+)
+def test_m1a_finding7_non_text_objects_are_redacted(value: object, secret: str) -> None:
+    from market_signals.redaction import redact_value
+
+    assert secret not in str(redact_value(value))
+
+
+def test_m1a_finding7_scalars_keep_their_type() -> None:
+    from datetime import UTC, datetime
+    from decimal import Decimal
+
+    from market_signals.redaction import redact_value
+
+    values = [5, 1.5, True, Decimal("1.2"), datetime(2026, 1, 1, tzinfo=UTC), None]
+    assert [redact_value(v) for v in values] == values
+
+
+def test_m1a_finding7_end_to_end_log_file(tmp_path: Path) -> None:
+    import logging
+
+    from market_signals.logging_setup import configure_logging, get_logger
+
+    configure_logging(tmp_path)
+    get_logger("t").error(
+        "x", error=RuntimeError("?apikey=" + "SECRET1"), hdrs=[("x-api-key", "SECRET2")]
+    )
+    text = "".join(f.read_text(encoding="utf-8") for f in tmp_path.glob("*.jsonl"))
+    logging.getLogger().handlers.clear()
+    assert "SECRET1" not in text and "SECRET2" not in text and '"x"' in text

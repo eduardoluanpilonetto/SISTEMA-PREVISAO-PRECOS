@@ -29,12 +29,29 @@ WEB_DIR = Path(__file__).resolve().parent
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
 _LOOPBACK_CLIENTS = frozenset({"127.0.0.1", "::1"})
 _LOOPBACK_HOST_HEADERS = frozenset({"127.0.0.1", "localhost", "[::1]"})
+SECURITY_HEADERS = {
+    "X-Frame-Options": "DENY",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": (
+        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+        "script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+    ),
+}
 
 
 @dataclass(frozen=True)
 class WebConfig:
     host: str = "127.0.0.1"
     port: int = 8000
+    # Nomes aceitos no cabeçalho Host quando exposta na rede (contra DNS rebinding).
+    allowed_hosts: tuple[str, ...] = ()
+
+    def accepted_host_headers(self) -> frozenset[str]:
+        extra = {h.lower() for h in self.allowed_hosts}
+        if self.exposed and self.host not in {"0.0.0.0", "::"}:  # noqa: S104 - só comparação
+            extra.add(self.host.lower())
+        return _LOOPBACK_HOST_HEADERS | extra
 
     @property
     def exposed(self) -> bool:
@@ -88,18 +105,22 @@ def create_app(
             reason="interface sem autenticação acessível fora do loopback (RN-036)",
         )
 
+    accepted_hosts = config.accepted_host_headers()
+
     @app.middleware("http")
     async def loopback_only(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        if not config.exposed:
-            client = request.client.host if request.client else ""
-            host = _host_without_port(request.headers.get("host", ""))
-            if client not in _LOOPBACK_CLIENTS:
-                return PlainTextResponse("Acesso permitido só a partir desta máquina.", 403)
-            if host not in _LOOPBACK_HOST_HEADERS:
-                return PlainTextResponse("Endereço de acesso não reconhecido.", 400)
-        return await call_next(request)
+        client = request.client.host if request.client else ""
+        host = _host_without_port(request.headers.get("host", "")).lower()
+        if not config.exposed and client not in _LOOPBACK_CLIENTS:
+            return PlainTextResponse("Acesso permitido só a partir desta máquina.", 403)
+        # Host validado também no modo exposto (achado 15 do parecer M1A).
+        if host not in accepted_hosts:
+            return PlainTextResponse("Endereço de acesso não reconhecido.", 400)
+        response = await call_next(request)
+        response.headers.update(SECURITY_HEADERS)
+        return response
 
     @app.get("/", include_in_schema=False)
     def home() -> RedirectResponse:

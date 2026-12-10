@@ -90,3 +90,11 @@ def test_empty_database_and_pending_blocks_name_stories() -> None:
     for story in ("US-010", "US-012", "US-014", "US-013", "US-044", "US-038", "US-053"):
         assert story in html
     assert "Em construção" not in html
+
+
+def test_page_beyond_the_end_shows_last_page_and_huge_page_is_rejected() -> None:
+    """Achado 10 (M1A): página grande não gera erro 500."""
+    client = local_client(create_app(WebConfig(), reader(), UNIVERSE))
+    beyond = client.get("/saude?page=50&page_size=2")
+    assert beyond.status_code == 200 and "página 2 de 2" in beyond.text
+    assert client.get("/saude?page=99999999999999999999").status_code == 422

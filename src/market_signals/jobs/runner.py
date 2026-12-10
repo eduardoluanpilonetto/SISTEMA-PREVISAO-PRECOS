@@ -18,7 +18,7 @@ from sqlalchemy import Engine
 from market_signals.jobs.lock import JobLock, LockHandle
 from market_signals.jobs.repository import JobRunRepository
 from market_signals.logging_setup import get_logger
-from market_signals.redaction import redact
+from market_signals.redaction import redact, redact_value
 from market_signals.timeutils import ensure_utc, to_iso_utc, utc_now
 
 MAX_ERROR_MESSAGE_LENGTH = 2000
@@ -218,7 +218,8 @@ class JobRunner:
             items_processed,
             error_type,
             error_message,
-            dict(details) if details is not None else None,
+            # Achado 11 (M1A): details também passa pelo redator antes de ser gravado e exibido.
+            redact_value(dict(details)) if details is not None else None,
         )
 
     def _log_finish(
