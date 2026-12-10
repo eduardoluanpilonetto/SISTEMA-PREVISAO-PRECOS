@@ -24,7 +24,7 @@ dev = [
     "detect-secrets>=1.5",
     "pre-commit>=4.0",
     # Postgres 16 embutido, usado SOMENTE nos testes quando não há servidor configurado (ver ADR-001).
-    "pgserver>=0.1.4",
+    "pgserver==0.1.4",  # versão exata: tests/conftest.py altera atributos internos dele
 ]
 
 [build-system]

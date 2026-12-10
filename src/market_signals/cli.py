@@ -4,7 +4,7 @@ import argparse
 import sys
 from collections.abc import Sequence
 
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import DBAPIError, OperationalError
 
 from market_signals.config import ConfigurationError, get_settings, require_secret
 from market_signals.db.engine import build_engine
@@ -20,12 +20,16 @@ EXIT_FAILED = 1
 EXIT_USAGE = 2
 
 
+class UsageError(ValueError):
+    """Erro de uso da linha de comando (parâmetro malformado)."""
+
+
 def _parse_params(raw: Sequence[str]) -> dict[str, str]:
     params: dict[str, str] = {}
     for item in raw:
         key, sep, value = item.partition("=")
         if not sep or not key:
-            raise ValueError(f"Parâmetro inválido '{item}'; use chave=valor.")
+            raise UsageError(f"Parâmetro inválido '{item}'; use chave=valor.")
         params[key] = value
     return params
 
@@ -52,7 +56,9 @@ def _cmd_jobs_run(name: str, raw_params: Sequence[str]) -> int:
         outcome = runner.run(name, job, params)
     finally:
         engine.dispose()
-    return EXIT_FAILED if outcome.status is JobStatus.FAILED else EXIT_OK
+    if outcome.status is JobStatus.FAILED or not outcome.persisted:
+        return EXIT_FAILED
+    return EXIT_OK
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -83,15 +89,23 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(name)
             return EXIT_OK
         return _cmd_jobs_run(args.name, args.param)
-    except (ConfigurationError, UnknownJobError, ValueError) as exc:
+    except (ConfigurationError, UnknownJobError, UsageError) as exc:
         log.error("cli_usage_error", error_type=type(exc).__name__, message=str(exc))
         return EXIT_USAGE
     except OperationalError as exc:
-        # Mensagem do driver sem a URL (que contém senha).
+        # Mensagem própria, sem o texto do driver (que pode conter host/usuário).
         log.error(
             "database_unavailable",
             error_type=type(exc.orig).__name__,
             message="Banco de dados inacessível. O PostgreSQL está no ar? (README, Instalação)",
+        )
+        return EXIT_FAILED
+    except DBAPIError as exc:
+        log.error(
+            "database_error",
+            error_type=type(exc.orig).__name__,
+            message="Erro no banco de dados. As migrações foram aplicadas? "
+            "(market-signals db upgrade)",
         )
         return EXIT_FAILED
 

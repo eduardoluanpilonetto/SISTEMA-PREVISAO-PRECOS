@@ -43,7 +43,7 @@ banco usam então um PostgreSQL 16 embutido (pacote `pgserver`, apenas desenvolv
 
 ```powershell
 py -3.12 -m venv .tools
-.\.tools\Scripts\python.exe -m pip install uv==0.13.14
+.\.tools\Scripts\python.exe -m pip install --require-hashes -r scripts\uv-requirements.txt
 $env:UV_PYTHON = (py -3.12 -c "import sys; print(sys.executable)")
 .\.tools\Scripts\uv.exe sync --frozen
 Copy-Item .env.example .env        # e troque os marcadores <...> por senhas fortes
@@ -72,7 +72,8 @@ Cada execução de job:
 Para ver a trava funcionando, abra dois terminais e rode quase ao mesmo tempo:
 `market-signals jobs run example.heartbeat --param sleep_seconds=20`.
 
-Código de saída: `0` sucesso ou ignorado por trava; `1` job falhou; `2` erro de uso/configuração.
+Código de saída: `0` sucesso ou ignorado por trava; `1` job falhou, banco indisponível ou fim da
+execução não gravado em `job_runs` (o log `job_finished` vale); `2` erro de uso/configuração.
 
 ## Configuração
 
@@ -99,12 +100,19 @@ dados (`var/`, `data/`), logs e backups.
 ```
 
 Testes marcados `db` precisam de PostgreSQL, escolhido nesta ordem:
-1. `SINAIS_TEST_ADMIN_DATABASE_URL` — servidor com papel que cria bancos e papéis
-   (ex.: `postgresql://sinais_owner:<senha>@127.0.0.1:5432/postgres` do docker compose);
-2. PostgreSQL 16 embutido (`pgserver`, instalado no `.venv`), sem Docker. A primeira subida leva
-   ~1 min no Windows;
-3. nenhum: os testes `db` são **pulados** com a mensagem "Banco de teste indisponível". No CI,
-   `SINAIS_REQUIRE_DB_TESTS=1` transforma o pulo em falha.
+1. `SINAIS_TEST_ADMIN_DATABASE_URL` — servidor **descartável, só para testes**, com papel que
+   cria bancos e papéis. **Nunca aponte para o banco oficial** do docker compose: os testes criam
+   papéis e bancos, e uma sessão interrompida deixaria lixo no cluster que guarda os registros
+   imutáveis e vai para o backup. Exemplo de contêiner separado (outra porta, sem volume, sem
+   senha e acessível só em 127.0.0.1; apague com `docker stop sinais-test-db`):
+   ```powershell
+   docker run -d --rm --name sinais-test-db -p 127.0.0.1:55432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16-bookworm
+   $env:SINAIS_TEST_ADMIN_DATABASE_URL = "postgresql://postgres@127.0.0.1:55432/postgres"
+   ```
+2. PostgreSQL 16 embutido (`pgserver`, instalado no `.venv`), sem Docker — **padrão local**.
+   A primeira subida leva ~1 min no Windows;
+3. nenhum: os testes `db` são **pulados** com a mensagem "Banco de teste indisponível". No CI e
+   no `scripts\check.ps1`, `SINAIS_REQUIRE_DB_TESTS=1` transforma o pulo em falha.
 
 Cada sessão de testes cria um banco descartável (`sinais_test_<id>`) e o apaga no fim.
 
@@ -120,14 +128,67 @@ Cada sessão de testes cria um banco descartável (`sinais_test_<id>`) e o apaga
   aparecer, revise e atualize a linha de base:
   `.\.venv\Scripts\detect-secrets.exe scan --baseline .secrets.baseline`.
 
+## Validar a instalação oficial com Docker (critério de aceite 2 da US-001)
+
+Num clone limpo, com o Docker Desktop aberto, cronometrando do início ao fim:
+
+```powershell
+git clone <url-do-repositorio> C:\temp\sinais-validacao
+cd C:\temp\sinais-validacao
+Measure-Command { .\scripts\bootstrap.ps1 | Out-Default } | Select-Object TotalMinutes
+docker compose ps                                      # serviço db "healthy"
+.\.venv\Scripts\market-signals.exe jobs run example.heartbeat --param items=3
+docker compose exec db psql -U sinais_owner -d sinais -c "SELECT job_name, status, items_processed, started_at FROM job_runs ORDER BY started_at DESC LIMIT 3"
+```
+
+Esperado: bootstrap termina com "Ambiente pronto." em menos de 30 min, migrações aplicadas,
+`pytest` verde e linhas `succeeded` em `job_runs`. Anexe a saída e o tempo ao parecer da US-001.
+Para refazer do zero: `docker compose down -v` (**apaga o volume do banco**; só em validação).
+
+## Publicar no GitHub e ligar o CI
+
+1. No GitHub, crie um repositório **privado** e vazio (sem README nem .gitignore).
+2. No PowerShell, na pasta do projeto:
+   ```powershell
+   git remote add origin https://github.com/<seu-usuario>/<repositorio>.git
+   git push -u origin main
+   ```
+3. Em **Actions**, confira que o workflow `CI` rodou e que os três jobs ficaram verdes:
+   `Lint, tipos e segredos`, `Testes (Linux + PostgreSQL 16)` e
+   `Testes (Windows + PostgreSQL embutido)`.
+4. Em **Settings → Branches → Add branch protection rule** (ou *Rulesets*) para `main`:
+   marque *Require a pull request before merging* e *Require status checks to pass*, e
+   selecione os três jobs acima como obrigatórios. Marque também *Do not allow bypassing*
+   (inclui administradores).
+5. Prove o bloqueio:
+   ```powershell
+   git switch -c teste-ci-bloqueio
+   Set-Content tests\unit\test_falha_proposital.py "def test_falha(): assert False" -Encoding utf8
+   git add tests\unit\test_falha_proposital.py; git commit -m "teste: falha proposital"
+   git push -u origin teste-ci-bloqueio
+   ```
+   Abra o pull request: os jobs de teste devem falhar e o botão de merge deve ficar bloqueado.
+   Registre o link do PR no parecer da US-001, feche o PR sem merge e apague a branch
+   (`git switch main; git branch -D teste-ci-bloqueio; git push origin --delete teste-ci-bloqueio`).
+
 ## Banco de dados
 
 - PostgreSQL 16, timestamps sempre `timestamptz`, sessão em UTC. Exibição em BRT é feita na
   interface (RNF-006).
 - Dois papéis: `sinais_owner` (dono do schema; migrações) e `sinais_app` (aplicação; só DML).
+- Privilégios padrão **fechados**: tabela nova dá ao papel da aplicação só `SELECT` e `INSERT`.
+  `UPDATE` é concedido tabela a tabela, explicitamente, na migração que cria a tabela.
 - Tabelas imutáveis (sinais, versões de modelo etc., em histórias futuras) recebem, na migração,
-  `append_only_ddl()` (`src/market_signals/db/immutability.py`): `REVOKE UPDATE, DELETE,
-  TRUNCATE` do papel da aplicação **e** gatilhos que recusam essas operações para qualquer papel.
+  `append_only_ddl()` (`src/market_signals/db/immutability.py`) — `REVOKE UPDATE, DELETE,
+  TRUNCATE` do papel da aplicação **e** gatilhos que recusam essas operações para qualquer papel —
+  e **devem** ser adicionadas a `IMMUTABLE_TABLES` no mesmo módulo. O teste permanente
+  `tests/integration/test_immutability_registry.py` confere gatilhos e privilégios de cada
+  tabela registrada.
+- **Idempotência obrigatória:** a trava de jobs evita concorrência acidental, mas cai se a
+  conexão cair. Toda tabela de dados e de sinais precisa de chave natural única (ex.: ativo +
+  data + versão do modelo) e gravação com `INSERT ... ON CONFLICT DO NOTHING` (ADR-001).
+- Instantes sempre com fuso: o adaptador do psycopg recusa `datetime` sem fuso em qualquer SQL.
+- Logs e `job_runs.error_message` passam pelo redator de segredos (`market_signals.redaction`).
 - Nova migração: `.\.venv\Scripts\alembic.exe revision -m "descricao"` (escreva o SQL à mão).
 
 ## Estrutura

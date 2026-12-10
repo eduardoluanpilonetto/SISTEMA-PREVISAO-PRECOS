@@ -43,3 +43,15 @@ def test_cli_upgrade_then_run_example_job(
 
     # Job que falha devolve código de saída 1.
     assert cli.main(["jobs", "run", "example.heartbeat", "--param", "items=-1"]) == cli.EXIT_FAILED
+
+
+def test_cli_reports_database_error_when_not_migrated(
+    fresh_db_factory,
+    monkeypatch: pytest.MonkeyPatch,
+    cli_env: Path,  # type: ignore[no-untyped-def]
+) -> None:
+    db: DbHandle = fresh_db_factory(migrate=False)
+    monkeypatch.setenv("SINAIS_DATABASE_URL", db.app_url)
+    assert cli.main(["jobs", "run", "example.heartbeat"]) == cli.EXIT_FAILED
+    events = [r["event"] for r in read_log_records(cli_env / "logs")]
+    assert "database_error" in events

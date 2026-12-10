@@ -20,20 +20,31 @@ def _lockfile_sha256(root: Path) -> str | None:
     return hashlib.sha256(lock.read_bytes()).hexdigest()
 
 
-def _git_commit(root: Path) -> str | None:
+def _git(root: Path, *args: str) -> str | None:
     try:
-        result = subprocess.run(
-            ["git", "rev-parse", "HEAD"],  # noqa: S607 - git resolvido pelo PATH
+        result = subprocess.run(  # noqa: S603 - argumentos fixos definidos no código
+            ["git", *args],  # noqa: S607 - git resolvido pelo PATH
             cwd=root,
             capture_output=True,
             text=True,
+            encoding="utf-8",
             timeout=5,
             check=False,
         )
     except (OSError, subprocess.SubprocessError):
         return None
-    commit = result.stdout.strip()
-    return commit if result.returncode == 0 and commit else None
+    return result.stdout if result.returncode == 0 else None
+
+
+def _git_commit(root: Path) -> str | None:
+    out = _git(root, "rev-parse", "HEAD")
+    return out.strip() or None if out is not None else None
+
+
+def _git_dirty(root: Path) -> bool | None:
+    """True se há alterações não commitadas em arquivos versionados (None: sem git)."""
+    out = _git(root, "status", "--porcelain", "--untracked-files=no")
+    return None if out is None else bool(out.strip())
 
 
 @lru_cache(maxsize=1)
@@ -44,5 +55,7 @@ def runtime_info() -> dict[str, Any]:
         "python_implementation": platform.python_implementation(),
         "platform": platform.platform(),
         "git_commit": _git_commit(PROJECT_ROOT),
+        # Corridas oficiais (sinais, backtest) deverão recusar árvore suja (histórias futuras).
+        "git_dirty": _git_dirty(PROJECT_ROOT),
         "lockfile_sha256": _lockfile_sha256(PROJECT_ROOT),
     }

@@ -318,7 +318,7 @@ requires-dist = [
 dev = [
     { name = "detect-secrets", specifier = ">=1.5" },
     { name = "mypy", specifier = ">=1.13" },
-    { name = "pgserver", specifier = ">=0.1.4" },
+    { name = "pgserver", specifier = "==0.1.4" },
     { name = "pre-commit", specifier = ">=4.0" },
     { name = "pytest", specifier = ">=8.3" },
     { name = "pytest-cov", specifier = ">=6.0" },

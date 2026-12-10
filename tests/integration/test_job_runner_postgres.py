@@ -5,12 +5,14 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 from sqlalchemy import text
 
-from market_signals.jobs.lock import PostgresAdvisoryLock
+from market_signals.jobs.lock import PostgresAdvisoryLock, PostgresLockHandle
 from market_signals.jobs.registry import example_heartbeat
 from market_signals.jobs.repository import SqlJobRunRepository
 from market_signals.jobs.runner import JobContext, JobResult, JobRunner, JobStatus
@@ -164,4 +166,55 @@ def test_lock_is_released_when_connection_dies(migrated_db: DbHandle) -> None:
     assert cursor.fetchone()[0] is True
     conn.invalidate()  # fecha a conexão física sem liberar a trava explicitamente
 
-    assert _runner(migrated_db).run("orphan.job", example_heartbeat).status is JobStatus.SUCCEEDED
+    # O servidor libera a trava de forma assíncrona ao notar o fim da sessão: tenta por até 10 s.
+    deadline = time.monotonic() + 10
+    outcome = _runner(migrated_db).run("orphan.job", example_heartbeat)
+    while outcome.status is JobStatus.SKIPPED_LOCKED and time.monotonic() < deadline:
+        time.sleep(0.2)
+        outcome = _runner(migrated_db).run("orphan.job", example_heartbeat)
+    assert outcome.status is JobStatus.SUCCEEDED
+
+
+def test_lock_connection_lost_during_job_is_reported_without_crashing(
+    migrated_db: DbHandle, tmp_path: Path
+) -> None:
+    """Achado 3: a conexão da trava cai no meio do job (reinício do banco, rede).
+
+    O resultado do job é mantido e gravado, a perda é registrada (job_lock_lost) e a falha ao
+    liberar a trava numa conexão morta não troca o resultado nem derruba o processo.
+    """
+    configure_logging(tmp_path)
+    pids: list[int] = []
+
+    class SpyingLock(PostgresAdvisoryLock):
+        @contextmanager
+        def hold(self, job_name: str) -> Iterator[PostgresLockHandle]:
+            with super().hold(job_name) as handle:
+                assert handle.backend_pid is not None
+                pids.append(handle.backend_pid)
+                yield handle
+
+    lock = SpyingLock(migrated_db.app_engine)
+    runner = JobRunner(lock, SqlJobRunRepository(migrated_db.app_engine))
+
+    def job(ctx: JobContext) -> JobResult:
+        with migrated_db.app_engine.connect() as conn:
+            assert conn.execute(
+                text("SELECT pg_terminate_backend(:pid)"), {"pid": pids[-1]}
+            ).scalar_one()
+        return JobResult(items_processed=3)
+
+    outcome = runner.run("lost.lock.job", job)
+
+    assert outcome.status is JobStatus.SUCCEEDED
+    assert outcome.lock_held_until_end is False
+    assert outcome.persisted is True
+    events = [r["event"] for r in read_log_records(tmp_path)]
+    assert "job_lock_lost" in events
+    assert "job_finished" in events
+    record = SqlJobRunRepository(migrated_db.app_engine).get(outcome.run_id)  # type: ignore[arg-type]
+    assert record is not None and record.status == "succeeded"
+    # Depois disso, a trava está livre para a próxima execução.
+    assert _runner(migrated_db).run("lost.lock.job", example_heartbeat).status is (
+        JobStatus.SUCCEEDED
+    )

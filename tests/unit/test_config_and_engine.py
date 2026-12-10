@@ -50,15 +50,16 @@ def test_normalize_url_uses_psycopg(url: str) -> None:
 
 
 def test_normalize_url_rejects_other_databases() -> None:
-    with pytest.raises(ValueError, match="PostgreSQL"):
+    with pytest.raises(ConfigurationError, match="PostgreSQL"):
         normalize_url("sqlite:///x.db")
 
 
 def test_append_only_ddl_revokes_and_adds_triggers() -> None:
     ddl = append_only_ddl("signals", "sinais_app")
     assert ddl[0] == "REVOKE UPDATE, DELETE, TRUNCATE ON signals FROM sinais_app"
-    assert "BEFORE UPDATE OR DELETE ON signals" in ddl[1]
-    assert "BEFORE TRUNCATE ON signals" in ddl[2]
+    assert ddl[1] == "GRANT SELECT, INSERT ON signals TO sinais_app"
+    assert "BEFORE UPDATE OR DELETE ON signals" in ddl[2]
+    assert "BEFORE TRUNCATE ON signals" in ddl[3]
 
 
 @pytest.mark.parametrize("name", ["", "Signals", "a-b", "x; drop", "1abc", "a" * 64])

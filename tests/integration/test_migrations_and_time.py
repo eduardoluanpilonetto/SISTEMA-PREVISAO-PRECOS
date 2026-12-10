@@ -16,7 +16,7 @@ pytestmark = pytest.mark.db
 
 def test_upgrade_creates_job_runs_and_records_revision(migrated_db: DbHandle) -> None:
     with migrated_db.owner_engine.connect() as conn:
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0001"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0002"
     assert "job_runs" in inspect(migrated_db.owner_engine).get_table_names()
 
 
@@ -92,3 +92,20 @@ def test_migration_fails_clearly_when_app_role_is_missing(fresh_db_factory) -> N
     db = fresh_db_factory(migrate=False)
     with pytest.raises(Exception, match="papel_inexistente"):
         upgrade_head(db.owner_engine, "papel_inexistente")
+
+
+def test_naive_datetime_is_rejected_even_in_raw_sql(migrated_db: DbHandle) -> None:
+    """Achado 8: o adaptador psycopg recusa datetime sem fuso em qualquer caminho de escrita."""
+    from datetime import datetime as dt
+
+    from market_signals.timeutils import NaiveDatetimeError
+
+    naive = dt(2026, 12, 10, 18, 30)  # noqa: DTZ001 - caso de teste intencional
+    with pytest.raises(NaiveDatetimeError):
+        with migrated_db.app_engine.connect() as conn:
+            conn.execute(text("SELECT CAST(:t AS timestamptz)"), {"t": naive})
+    with migrated_db.app_engine.connect() as conn:
+        aware = conn.execute(
+            text("SELECT CAST(:t AS timestamptz)"), {"t": naive.replace(tzinfo=UTC)}
+        ).scalar_one()
+    assert aware == datetime(2026, 12, 10, 18, 30, tzinfo=UTC)

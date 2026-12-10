@@ -23,10 +23,13 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./docker/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U sinais_owner -d sinais"]
+      # -h 127.0.0.1: durante a 1ª inicialização a imagem sobe um servidor temporário só no
+      # socket Unix para rodar o initdb.d; via TCP o healthcheck só fica verde no servidor final.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U sinais_owner -d sinais"]
       interval: 5s
       timeout: 5s
-      retries: 20
+      retries: 30
+      start_period: 30s
 
 volumes:
   pgdata:

@@ -32,7 +32,8 @@ if (-not $SkipDocker -and -not (Get-Command docker -ErrorAction SilentlyContinue
 
 Write-Step "Instalando uv $UvVersion em .tools\ (isolado do sistema)"
 if (-not (Test-Path '.tools\Scripts\python.exe')) { & $python -m venv .tools; Assert-LastExit 'Criar .tools' }
-& .\.tools\Scripts\python.exe -m pip install --quiet --disable-pip-version-check "uv==$UvVersion"
+# Versao e hashes fixados em scripts\uv-requirements.txt (cadeia de suprimentos).
+& .\.tools\Scripts\python.exe -m pip install --quiet --disable-pip-version-check --require-hashes -r scripts\uv-requirements.txt
 Assert-LastExit 'Instalar uv'
 $uv = Join-Path $Root '.tools\Scripts\uv.exe'
 

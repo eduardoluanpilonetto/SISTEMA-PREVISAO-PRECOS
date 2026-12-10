@@ -32,9 +32,10 @@ nativo, sem `uv`.
 | Configuração | pydantic-settings; variáveis `SINAIS_*` + `.env` local não versionado | Segredos sem valor padrão; `SecretStr` evita vazamento em logs/repr |
 | Logs | structlog, JSON por linha, `timestamp` UTC (`Z`), `run_id` por contexto | Um arquivo por dia UTC em `var/logs/`; a aplicação nunca apaga logs (RNF-013) |
 | Executor de jobs | CLI própria (`market-signals jobs run`) + **trava `pg_try_advisory_lock`** + tabela `job_runs` | Agendamento pelo Agendador de Tarefas do Windows (RF-058, US futura) ou cron/systemd no Linux |
-| Tempo | `timestamptz` em toda coluna de instante; sessão `timezone=UTC`; tipo `UTCDateTime` recusa datetime sem fuso; ruff `DTZ` proíbe datetime ingênuo no código | Teste de schema falha se surgir coluna `timestamp without time zone` |
-| Imutabilidade (base) | Papéis separados: `sinais_owner` (DDL/migrações) e `sinais_app` (só DML). Helper `append_only_ddl()` = `REVOKE UPDATE, DELETE, TRUNCATE` do papel da aplicação **+** gatilhos `forbid_mutation()` que recusam UPDATE/DELETE/TRUNCATE para qualquer papel | As tabelas imutáveis em si chegam nas histórias de sinais/modelos; testado em tabela de teste |
-| Reprodutibilidade | `job_runs.runtime` registra versão do Python, plataforma, versão do app, commit git e SHA-256 do `uv.lock` | RNF-004 |
+| Tempo | `timestamptz` em toda coluna de instante; sessão `timezone=UTC`; tipo `UTCDateTime` e **adaptador psycopg** recusam datetime sem fuso em qualquer SQL (inclusive `text()`); ruff `DTZ` proíbe datetime ingênuo no código | Teste de schema falha se surgir coluna `timestamp without time zone` |
+| Imutabilidade (base) | Papéis separados: `sinais_owner` (DDL/migrações) e `sinais_app` (só DML). **Privilégios padrão fechados** (migração 0002): tabela nova dá ao papel da aplicação só SELECT e INSERT; UPDATE é concedido tabela a tabela. Helper `append_only_ddl()` = `REVOKE UPDATE, DELETE, TRUNCATE` **+** gatilhos `forbid_mutation()` que recusam UPDATE/DELETE/TRUNCATE para qualquer papel. **Registro central `IMMUTABLE_TABLES`** + teste permanente que confere gatilhos ativos e privilégios de cada tabela registrada e acusa tabela com gatilho fora do registro | As tabelas imutáveis em si chegam nas histórias de sinais/modelos; testado em tabelas de teste (inclui controle negativo) |
+| Reprodutibilidade | `job_runs.runtime` registra versão do Python, plataforma, versão do app, commit git, `git_dirty` (alterações não commitadas) e SHA-256 do `uv.lock` | RNF-004. Corridas oficiais (sinais, backtest) deverão recusar árvore suja, nas histórias respectivas |
+| Segredos em logs | Redator central (`market_signals.redaction`) no processador do structlog e antes de gravar `job_runs.error_message`: credenciais em URL, parâmetros `*key`, `*token`, `*secret`, `password`, `signature` e cabeçalhos `Bearer` | Preventivo para as APIs de dados das próximas histórias |
 | Testes | pytest + pytest-cov (mínimo 90%); testes de banco marcados `db` | Banco de teste: servidor configurado → PostgreSQL 16 embutido (`pgserver`, só dev) → pulo explícito |
 | Qualidade | ruff (lint + formatação), mypy `strict` em `src/` | |
 | Segredos | **detect-secrets** (pre-commit + CI) com `.secrets.baseline` | `.gitignore` bloqueia `.env`, dados, logs, backups |
@@ -70,6 +71,24 @@ sobrevive melhor a suspensões. O Agendador de Tarefas do Windows (e cron/system
 dispara a CLI; a trava de sessão do PostgreSQL impede execução simultânea e é liberada
 automaticamente se o processo morrer (sem arquivo de trava órfão). Execução ignorada por trava
 não grava linha em `job_runs` (termina sem efeito) e emite log `job_skipped_locked`.
+
+### Trava e idempotência (obrigatório para as próximas histórias)
+
+A trava `pg_try_advisory_lock` vale enquanto a **conexão dedicada** estiver viva. Se essa
+conexão cair no meio do job (reinício do PostgreSQL ou do Docker Desktop, rede), o servidor
+libera a trava e um novo disparo pode rodar em paralelo. O executor:
+- confere, ao fim do job, se a sessão da trava continua viva e registra `job_lock_lost` se não;
+- trata a falha ao liberar a trava numa conexão morta como aviso (`job_lock_release_failed`),
+  sem trocar o resultado do job nem derrubar a CLI;
+- escreve o log `job_finished` **antes** de gravar o fim em `job_runs`; se a gravação falhar,
+  registra `job_run_persist_failed` com o `run_id`, preserva o erro original do job e a CLI sai
+  com código 1.
+
+Portanto, a trava evita concorrência **acidental**, mas **não substitui a idempotência**:
+toda tabela de dados e de sinais **deve** ter chave natural única (ex.: ativo + data de
+referência + versão do modelo; fonte + ativo + data + versão do candle) e gravar com
+`INSERT ... ON CONFLICT DO NOTHING` (ou verificação equivalente na mesma transação). Em
+tabelas somente-inserção, uma duplicata não pode ser apagada depois.
 
 ### Alternativas consideradas
 
@@ -112,6 +131,10 @@ formalmente); a cotação exata entra no ADR de migração para a VM.
     Windows (binários copiados para caminho ASCII, porque o projeto está em `D:\Protótipo IA`,
     e base de fusos copiada do pacote `tzdata`). O CI Linux usa o PostgreSQL 16 oficial.
   - Execução que morre no meio (queda de energia) fica com `status = 'running'` em `job_runs`;
-    a detecção de execuções órfãs fica para a história de recuperação/agenda (RF-059).
+    a detecção de execuções órfãs (status `abandoned`, conferindo `pg_locks`) fica para a
+    história de RF-059, que precisa vir antes de qualquer métrica sobre `job_runs`.
+  - A senha do papel da aplicação fica no ambiente do contêiner (visível em `docker inspect`
+    para quem já controla o Docker do notebook). O script de initdb a lê com `\getenv`, sem
+    expô-la na linha de comando. Endurecimento possível na VM: `*_FILE` / Docker secrets.
   - Sem remoto, o bloqueio de merge pelo CI ainda não está ativo (depende do fundador criar o
     repositório privado e ligar *branch protection*).

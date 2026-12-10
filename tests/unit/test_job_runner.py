@@ -1,10 +1,12 @@
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
-from market_signals.jobs.lock import InMemoryLock
+from market_signals.jobs.lock import InMemoryLock, InMemoryLockHandle
 from market_signals.jobs.registry import UnknownJobError, example_heartbeat, get_job
 from market_signals.jobs.repository import InMemoryJobRunRepository
 from market_signals.jobs.runner import JobContext, JobResult, JobRunner, JobStatus
@@ -139,8 +141,8 @@ def test_locked_job_ends_without_effect(tmp_path: Path) -> None:
         calls.append("ran")
         return JobResult(items_processed=1)
 
-    with lock.hold("example.heartbeat") as acquired:
-        assert acquired
+    with lock.hold("example.heartbeat") as handle:
+        assert handle.acquired
         outcome = make_runner(repo, lock).run("example.heartbeat", job)
 
     assert outcome.status is JobStatus.SKIPPED_LOCKED
@@ -189,7 +191,9 @@ def test_two_simultaneous_runs_only_one_processes() -> None:
 def test_different_jobs_do_not_block_each_other() -> None:
     lock = InMemoryLock()
     with lock.hold("a") as a, lock.hold("b") as b:
-        assert a and b
+        assert a.acquired and b.acquired
+    with lock.hold("a") as again:
+        assert again.acquired  # liberada ao sair do bloco
 
 
 def test_runner_rejects_naive_clock() -> None:
@@ -226,3 +230,97 @@ def test_registry_lookup() -> None:
     assert get_job("example.heartbeat") is example_heartbeat
     with pytest.raises(UnknownJobError, match="Job desconhecido"):
         get_job("nao.existe")
+
+
+class FailingFinishRepository(InMemoryJobRunRepository):
+    """Simula o banco caindo depois do início da execução."""
+
+    def finish(self, *args: object, **kwargs: object) -> None:
+        raise ConnectionError("banco caiu")
+
+
+def test_success_with_persist_failure_still_logs_finish(tmp_path: Path) -> None:
+    configure_logging(tmp_path)
+    repo = FailingFinishRepository()
+
+    outcome = make_runner(repo).run("example.heartbeat", example_heartbeat, {"items": "2"})
+
+    assert outcome.status is JobStatus.SUCCEEDED
+    assert outcome.persisted is False
+    events = [(r["event"], r.get("run_id")) for r in read_log_records(tmp_path)]
+    names = [e for e, _ in events]
+    # O log de fim vem ANTES da tentativa de gravação e não depende do banco.
+    assert names.index("job_finished") < names.index("job_run_persist_failed")
+    assert all(run_id == str(outcome.run_id) for _, run_id in events)
+
+
+def test_job_failure_with_persist_failure_keeps_original_error(tmp_path: Path) -> None:
+    configure_logging(tmp_path)
+    repo = FailingFinishRepository()
+
+    def broken(ctx: JobContext) -> JobResult:
+        raise RuntimeError("erro original do job")
+
+    outcome = make_runner(repo).run("broken", broken)
+
+    assert outcome.status is JobStatus.FAILED
+    assert outcome.error_type == "RuntimeError"
+    assert outcome.persisted is False
+    (finished,) = [r for r in read_log_records(tmp_path) if r["event"] == "job_finished"]
+    assert "erro original do job" in str(finished["exception"])
+    assert finished["error_type"] == "RuntimeError"
+
+
+def test_interrupt_with_persist_failure_still_propagates_interrupt() -> None:
+    def interrupted(ctx: JobContext) -> JobResult:
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        make_runner(FailingFinishRepository()).run("i", interrupted)
+
+
+def test_error_message_is_redacted_before_persisting(tmp_path: Path) -> None:
+    configure_logging(tmp_path)
+    repo = InMemoryJobRunRepository()
+
+    def leaky(ctx: JobContext) -> JobResult:
+        raise RuntimeError("GET https://api.exemplo.com/v1?apikey=ABC123SECRETO&page=2 falhou")
+
+    outcome = make_runner(repo).run("leaky", leaky)
+    assert outcome.run_id is not None
+    record = repo.get(outcome.run_id)
+    assert record is not None and record.error_message is not None
+    assert "ABC123SECRETO" not in record.error_message
+    assert "page=2" in record.error_message
+    log_text = (tmp_path / next(p.name for p in tmp_path.glob("*.jsonl"))).read_text("utf-8")
+    assert "ABC123SECRETO" not in log_text
+
+
+class LosingLock(InMemoryLock):
+    """Trava que 'cai' durante o job (como a conexão da trava sendo derrubada)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.handles: list[InMemoryLockHandle] = []
+
+    @contextmanager
+    def hold(self, job_name: str) -> Iterator[InMemoryLockHandle]:
+        with super().hold(job_name) as handle:
+            self.handles.append(handle)
+            yield handle
+
+
+def test_lost_lock_is_reported_but_result_kept(tmp_path: Path) -> None:
+    configure_logging(tmp_path)
+    repo = InMemoryJobRunRepository()
+    lock = LosingLock()
+
+    def job(ctx: JobContext) -> JobResult:
+        lock.handles[-1].lost = True
+        return JobResult(items_processed=1)
+
+    outcome = make_runner(repo, lock).run("j", job)
+    assert outcome.status is JobStatus.SUCCEEDED
+    assert outcome.lock_held_until_end is False
+    assert outcome.persisted is True
+    assert any(r["event"] == "job_lock_lost" for r in read_log_records(tmp_path))
