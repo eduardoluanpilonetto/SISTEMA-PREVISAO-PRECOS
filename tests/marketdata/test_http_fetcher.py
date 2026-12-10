@@ -118,3 +118,39 @@ def test_cache_key_cannot_escape_cache_dir(tmp_path: Path) -> None:
     fetcher, _ = make(lambda r: httpx.Response(200), tmp_path)
     with pytest.raises(ValueError, match="inválida"):
         fetcher.get("https://x.test/a", cache_key="../fora")
+
+
+def test_invalid_content_is_not_cached_and_invalid_cache_is_refetched(tmp_path: Path) -> None:
+    """Achado 2 (M1A): validar antes de gravar no cache; cache inválido é baixado de novo."""
+    from market_signals.marketdata.b3_cotahist import validate_zip
+    from market_signals.marketdata.http import InvalidContentError
+    from tests.marketdata.fixtures import cotahist_zip
+
+    bodies = [b"<html>erro</html>", cotahist_zip([])]
+    calls: list[int] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return httpx.Response(200, content=bodies[min(len(calls) - 1, 1)])
+
+    fetcher = HttpFetcher(
+        httpx.Client(transport=httpx.MockTransport(handler)), tmp_path,
+        sleep=lambda s: None, min_interval_seconds=0,
+    )  # fmt: skip
+    with pytest.raises(InvalidContentError, match="não é um ZIP válido"):
+        fetcher.get("https://x/a.zip", cache_key="a.zip", validate=validate_zip)
+    assert not (tmp_path / "a.zip").exists()
+    good = fetcher.get("https://x/a.zip", cache_key="a.zip", validate=validate_zip)
+    assert not good.from_cache
+    assert fetcher.get("https://x/a.zip", cache_key="a.zip", validate=validate_zip).from_cache
+
+    # Cache antigo gravado sem validação (ex.: antes desta correção): baixa de novo.
+    bodies[:] = [cotahist_zip([]), cotahist_zip([])]
+    unvalidated = HttpFetcher(
+        httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, content=b"x"))),
+        tmp_path, sleep=lambda s: None, min_interval_seconds=0,
+    )  # fmt: skip
+    unvalidated.get("https://x/b.zip", cache_key="b.zip")
+    calls.clear()
+    again = fetcher.get("https://x/b.zip", cache_key="b.zip", validate=validate_zip)
+    assert not again.from_cache and calls == [1]

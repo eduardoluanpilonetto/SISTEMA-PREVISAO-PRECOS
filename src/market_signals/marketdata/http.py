@@ -35,6 +35,13 @@ class NotPublishedError(FetchError):
     """A fonte respondeu 404: recurso ainda não publicado ou inexistente."""
 
 
+class InvalidContentError(FetchError):
+    """A fonte respondeu 200, mas o conteúdo não passou na validação (não vai para o cache)."""
+
+
+Validator = Callable[[bytes], None]
+
+
 @dataclass(frozen=True)
 class RawResponse:
     url: str
@@ -74,15 +81,22 @@ class HttpFetcher:
         params: Mapping[str, str | int] | None = None,
         cache_key: str | None = None,
         use_cache: bool = True,
+        validate: Validator | None = None,
     ) -> RawResponse:
-        """Busca `url`. Com `cache_key` e `use_cache`, devolve o bruto já salvo, se houver;
-        com `cache_key`, sempre salva o bruto obtido."""
+        """Busca `url`. Com `cache_key` e `use_cache`, devolve o bruto já salvo, se houver e for
+        válido; com `cache_key`, salva o bruto obtido **só depois** de passar em `validate`
+        (achado 2 do parecer M1A: página de erro com status 200 nunca fica no cache)."""
         if cache_key and use_cache:
             cached = self._read_cache(cache_key)
-            if cached is not None:
+            if cached is not None and _is_valid(cached.content, validate):
                 return cached
         content = self._fetch_with_retries(url, params)
         fetched_at = ensure_utc(self._clock())
+        if validate is not None:
+            try:
+                validate(content)
+            except ValueError as exc:
+                raise InvalidContentError(redact(f"Conteúdo inválido em {url}: {exc}")) from exc
         if cache_key:
             self._write_cache(cache_key, url, content, fetched_at)
         return RawResponse(url, content, fetched_at, from_cache=False)
@@ -158,6 +172,16 @@ class HttpFetcher:
             "bytes": len(content),
         }
         meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _is_valid(content: bytes, validate: Validator | None) -> bool:
+    if validate is None:
+        return True
+    try:
+        validate(content)
+    except ValueError:
+        return False  # cache inválido (ex.: gravado antes desta validação): baixa de novo
+    return True
 
 
 def _retry_after_seconds(response: httpx.Response) -> float | None:

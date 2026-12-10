@@ -10,6 +10,7 @@ pela convenção do ADR-006. Nada é interpolado, preenchido ou ajustado. Falha 
 não impede gravar os demais; a execução termina 'failed' listando arquivos e ativos com falha.
 """
 
+import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -30,6 +31,7 @@ from market_signals.marketdata.http import (
     RawResponse,
     build_client,
 )
+from market_signals.redaction import redact
 from market_signals.timeutils import BRASILIA, utc_now
 from market_signals.universe import Asset, Universe, default_universe
 
@@ -143,10 +145,20 @@ def collect_equities_d1(
             continue
         if file.kind is b3.FileKind.ANNUAL:
             annual_done.add(file.first_day.year)
+        try:
+            records = list(
+                b3.read_records(
+                    raw.content, wanted, max(start, file.first_day), min(end, file.last_day)
+                )
+            )
+        except (ValueError, zipfile.BadZipFile, EOFError, OSError, UnicodeError) as exc:
+            # Arquivo ilegível: registra e segue para os demais (nada dele é gravado).
+            message = redact(f"Erro ao ler {file.name}: {type(exc).__name__}: {exc}")
+            state.failed_files.append({"file": file.name, "error": message})
+            log.error("cotahist_file_unreadable", file=file.name, error_message=message)
+            continue
         candles = []
-        for record in b3.read_records(
-            raw.content, wanted, max(start, file.first_day), min(end, file.last_day)
-        ):
+        for record in records:
             owner = universe.asset_for_symbol(record.symbol, record.session_date)
             assert owner is not None
             candles.append(_to_candle(record, owner, raw.fetched_at))
@@ -180,7 +192,12 @@ def _fetch(
 ) -> tuple[RawResponse | None, bool]:
     """(bruto, não publicado). Falha de rede/servidor vai para `failed_files`."""
     try:
-        raw = fetcher.get(file.url, cache_key=file.name, use_cache=file.is_final and not refresh)
+        raw = fetcher.get(
+            file.url,
+            cache_key=file.name,
+            use_cache=file.is_final and not refresh,
+            validate=b3.validate_zip,
+        )
     except NotPublishedError:
         state.files_not_published.append(file.name)
         log.info("cotahist_file_not_published", file=file.name)

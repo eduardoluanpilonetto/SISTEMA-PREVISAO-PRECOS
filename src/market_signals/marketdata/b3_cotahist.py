@@ -127,6 +127,20 @@ def parse_line(line: str) -> CotahistRecord | None:
     )
 
 
+def validate_zip(content: bytes) -> None:
+    """Confere que a resposta é um ZIP da B3 com exatamente um .TXT (antes de ir para o cache)."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as archive:
+            names = [n for n in archive.namelist() if n.upper().endswith(".TXT")]
+            bad = archive.testzip() if len(content) < 50_000_000 else None
+    except zipfile.BadZipFile as exc:
+        raise ValueError(f"não é um ZIP válido ({len(content)} bytes)") from exc
+    if len(names) != 1:
+        raise ValueError(f"ZIP com conteúdo inesperado: {names}")
+    if bad is not None:
+        raise ValueError(f"ZIP corrompido no membro {bad}")
+
+
 def read_records(
     zip_bytes: bytes, wanted: Callable[[str, date], bool], first_day: date, last_day: date
 ) -> Iterator[CotahistRecord]:

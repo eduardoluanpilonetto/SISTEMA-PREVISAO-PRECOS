@@ -4,6 +4,7 @@ import uuid
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 
 import httpx
 import pytest
@@ -61,9 +62,10 @@ def run(
     *,
     refresh: bool = False,
     now: datetime = NOW,
+    cache_dir: Path | None = None,
 ) -> JobResult:
     fetcher = HttpFetcher(
-        httpx.Client(transport=httpx.MockTransport(serve(files))), None,
+        httpx.Client(transport=httpx.MockTransport(serve(files))), cache_dir,
         sleep=lambda s: None, clock=lambda: now, min_interval_seconds=0,
     )  # fmt: skip
     return collect_equities_d1(
@@ -204,3 +206,42 @@ def test_source_failure_keeps_successful_files_and_is_recorded(db: DbHandle) -> 
     assert details["assets"]["petrobras_pn"]["status"] == "failed"
     assert details["universe_config_sha256"] == load_universe().config_sha256
     assert len(CandleStore(db.app_engine).latest("vale_on", "b3_cotahist")) == 2
+
+
+def test_html_with_status_200_is_not_cached_and_next_run_recovers(
+    db: DbHandle, tmp_path: Path
+) -> None:
+    """Achado 2 (M1A): página de manutenção com 200 não vai para o cache nem aborta o job."""
+    files: dict[str, bytes | int] = {
+        "COTAHIST_M102026.ZIP": b"<html>manutencao</html>",
+        "COTAHIST_M112026.ZIP": cotahist_zip(NOV),
+    }
+    first = run(db, files, date(2026, 10, 1), date(2026, 11, 30), cache_dir=tmp_path)
+    assert [f["file"] for f in first.details["failed_files"]] == ["COTAHIST_M102026.ZIP"]
+    assert "não é um ZIP válido" in first.details["failed_files"][0]["error"]
+    assert first.details["new_candles"] == 4  # o outro arquivo foi gravado
+    assert first.failure_message is not None
+    assert not (tmp_path / "COTAHIST_M102026.ZIP").exists()
+    october = [line(date(2026, 10, 30), "PETR4", 4900)]
+    files["COTAHIST_M102026.ZIP"] = cotahist_zip(october)
+    second = run(db, files, date(2026, 10, 1), date(2026, 11, 30), cache_dir=tmp_path)
+    assert second.failure_message is None
+    assert second.details["files_from_cache"] == ["COTAHIST_M112026.ZIP"]
+    assert second.details["new_candles"] == 1
+
+
+def test_unreadable_file_content_is_recorded_without_aborting(db: DbHandle) -> None:
+    """Achado 2 (M1A): FATCOT inválido dentro do ZIP vira falha do arquivo, não do job todo."""
+    bad = cotahist_line(
+        date(2026, 10, 30), "PETR4", open_c=1, high_c=1, low_c=1, close_c=1, quantity=1,
+        volume_c=1, fatcot=0,
+    )  # fmt: skip
+    files: dict[str, bytes | int] = {
+        "COTAHIST_M102026.ZIP": cotahist_zip([bad]),
+        "COTAHIST_M112026.ZIP": cotahist_zip(NOV),
+    }
+    result = run(db, files, date(2026, 10, 1), date(2026, 11, 30))
+    [failed] = result.details["failed_files"]
+    assert failed["file"] == "COTAHIST_M102026.ZIP" and "FATCOT" in failed["error"]
+    assert result.details["new_candles"] == 4
+    assert "petrobras_pn" in result.details["failed_assets"]
