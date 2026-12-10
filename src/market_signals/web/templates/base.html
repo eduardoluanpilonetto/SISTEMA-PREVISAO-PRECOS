@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ section.title if section else "Interface interna" }}{% endblock %} · Sinais (interno)</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  {% block head %}{% endblock %}
+</head>
+<body>
+{% import "components.html" as ui %}
+<div class="shell">
+  <nav class="sidebar" aria-label="Menu principal">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">◆</span>
+      <span class="brand-name">Sinais<small>interface interna</small></span>
+    </div>
+    <ul class="menu">
+      {% for item in sections %}
+      <li>
+        <a href="{{ item.path }}" class="menu-link{% if section and section.slug == item.slug %} is-active{% endif %}"
+           {% if section and section.slug == item.slug %}aria-current="page"{% endif %}>
+          <span class="menu-icon" aria-hidden="true">{{ item.icon }}</span>{{ item.title }}
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    <div class="sidebar-foot">
+      <a href="/sobre">Sobre, fontes e licenças</a>
+    </div>
+  </nav>
+
+  <div class="main-col">
+    {% if network_exposed %}
+    {{ ui.global_banner(texts.NETWORK_BANNER ~ ": qualquer pessoa na rede pode abrir estas telas.", "danger") }}
+    {% endif %}
+    <header class="topbar">
+      <div class="topbar-title">
+        <h1>{% block heading %}{{ section.title if section else "Interface interna" }}{% endblock %}</h1>
+      </div>
+      <div class="topbar-status">
+        {{ ui.nature_badge("PRELIMINAR", texts.PRELIMINARY_LABEL, texts.PRELIMINARY_HELP) }}
+        <span class="last-update" data-testid="last-update">
+          <span class="muted">Última atualização de dados:</span>
+          {% if last_update %}
+            <strong>{{ last_update.collected_at | datetime_br }}</strong>
+            <span class="muted">({{ last_update.source_names | join(", ") }})</span>
+          {% else %}
+            <strong>{{ texts.NO_DATA_YET }}</strong>
+          {% endif %}
+        </span>
+      </div>
+    </header>
+
+    <main id="conteudo" class="content">
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+      <p class="risk" role="note"><span aria-hidden="true">⚠</span> {{ texts.RISK_WARNING }}</p>
+      <p class="muted small">Uso interno, sem autenticação (RN-036). Horários em Brasília; cripto também em UTC.
+        <a href="/sobre">Fontes e licenças</a> · versão {{ app_version }}</p>
+    </footer>
+  </div>
+</div>
+<script src="/static/js/table.js" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

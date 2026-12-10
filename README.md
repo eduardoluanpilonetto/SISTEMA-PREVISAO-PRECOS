@@ -75,6 +75,17 @@ Para ver a trava funcionando, abra dois terminais e rode quase ao mesmo tempo:
 Código de saída: `0` sucesso ou ignorado por trava; `1` job falhou, banco indisponível ou fim da
 execução não gravado em `job_runs` (o log `job_finished` vale); `2` erro de uso/configuração.
 
+## Interface web (uso interno)
+
+```powershell
+.\.venv\Scripts\market-signals.exe web        # sobe em http://127.0.0.1:8000  (Ctrl+C para parar)
+```
+
+Abra <http://127.0.0.1:8000> no navegador (Chrome, Edge ou Firefox, tela ≥ 1366 px). A interface
+só aceita conexões desta máquina (RN-036). Para expor na rede (não recomendado, sem
+autenticação), defina `SINAIS_WEB_HOST`; todas as telas passam a mostrar uma faixa de aviso.
+Guia de componentes: <http://127.0.0.1:8000/interno/componentes>. Decisões: [ADR-005](docs/adr/ADR-005-interface-web.md).
+
 ## Configuração
 
 Por variáveis de ambiente (prefixo `SINAIS_`) ou pelo arquivo `.env` local. Modelo em
@@ -87,6 +98,7 @@ Por variáveis de ambiente (prefixo `SINAIS_`) ou pelo arquivo `.env` local. Mod
 | `SINAIS_APP_DB_ROLE` | Nome do papel da aplicação (padrão `sinais_app`) |
 | `SINAIS_DB_OWNER_PASSWORD`, `SINAIS_DB_APP_PASSWORD`, `SINAIS_DB_PORT` | Usadas pelo `docker compose` ao criar o banco |
 | `SINAIS_LOG_DIR`, `SINAIS_LOG_LEVEL` | Pasta e nível dos logs (padrão `var/logs`, `INFO`) |
+| `SINAIS_WEB_HOST`, `SINAIS_WEB_PORT` | Endereço da interface (padrão `127.0.0.1`, `8000`) |
 
 Segredos ficam só no `.env` ou em variáveis de ambiente. O `.gitignore` bloqueia `.env`,
 dados (`var/`, `data/`), logs e backups.

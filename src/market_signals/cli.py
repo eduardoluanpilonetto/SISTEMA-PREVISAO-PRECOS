@@ -1,4 +1,4 @@
-"""Linha de comando: `market-signals db upgrade`, `market-signals jobs run <nome>`."""
+"""Linha de comando: `market-signals db upgrade`, `jobs run <nome>`, `web` (interface)."""
 
 import argparse
 import sys
@@ -73,7 +73,18 @@ def build_parser() -> argparse.ArgumentParser:
     run = jobs.add_parser("run", help="Executa um job com trava e registro")
     run.add_argument("name")
     run.add_argument("--param", action="append", default=[], metavar="CHAVE=VALOR")
+
+    sub.add_parser("web", help="Sobe a interface web local (padrão http://127.0.0.1:8000)")
     return parser
+
+
+def _cmd_web() -> int:  # pragma: no cover - sobe o servidor; coberto por build_app nos testes
+    from market_signals.web.server import serve
+
+    settings = get_settings()
+    print(f"Interface em http://{settings.web_host}:{settings.web_port}  (Ctrl+C para sair)")
+    serve(settings)
+    return EXIT_OK
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -84,6 +95,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if args.group == "db":
             return _cmd_db_upgrade()
+        if args.group == "web":
+            return _cmd_web()
         if args.action == "list":
             for name in sorted(JOBS):
                 print(name)

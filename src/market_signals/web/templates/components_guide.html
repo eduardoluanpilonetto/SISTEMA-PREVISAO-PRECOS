@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Guia de componentes{% endblock %}
+{% block heading %}Guia de componentes{% endblock %}
+{% block content %}
+<p class="lead">Componentes padrão da interface. Textos de exemplo são apenas marcadores: nenhum número de preço ou métrica aparece aqui.</p>
+
+<section class="panel">
+  <h2>Faixa global</h2>
+  {{ ui.global_banner("Texto da faixa de aviso.", "info") }}
+  {{ ui.global_banner("Texto da faixa crítica.", "danger") }}
+</section>
+
+<section class="panel">
+  <h2>Selos de natureza</h2>
+  <p>{{ ui.nature_badge("SIMULADO") }} {{ ui.nature_badge("REAL") }} {{ ui.nature_badge("SOMBRA") }} {{ ui.nature_badge("PRELIMINAR") }}</p>
+  <h2>Selo de origem do dado</h2>
+  <p>{{ ui.origin_badge("Nome da fonte", none) }}</p>
+  <h2>Selos de validação</h2>
+  <p>{{ ui.validation_badge("not_validated") }} {{ ui.validation_badge("provisional") }} {{ ui.validation_badge("valid") }} {{ ui.validation_badge("quarantined") }}</p>
+  <h2>Variação</h2>
+  <p class="muted">Sempre com ícone e texto, além da cor (alta ▲, queda ▼, estável ■).</p>
+</section>
+
+<section class="panel">
+  <h2>Cartão de métrica</h2>
+  <div class="cards">
+    {{ ui.metric_placeholder("Nome da métrica", "REAL") }}
+    {{ ui.metric_card("Cartão chamado sem contexto", "valor") }}
+  </div>
+  <p class="muted small">O segundo cartão mostra o erro de uso: sem natureza, período, n e "calculado em" o valor não é exibido (RN-033, RN-037).</p>
+</section>
+
+<section class="panel">
+  <h2>Tabela ordenável e filtrável</h2>
+  <div class="table-tools">
+    <label>Filtrar por grupo
+      <select data-filter-table="guia-tabela" data-filter-attr="group">
+        <option value="">todos</option><option value="a">grupo a</option><option value="b">grupo b</option>
+      </select>
+    </label>
+    <label>Buscar <input type="search" data-search-table="guia-tabela" placeholder="texto"></label>
+  </div>
+  <table class="data-table" id="guia-tabela" data-sortable>
+    <thead><tr><th data-sort="text">Coluna de texto</th><th data-sort="text">Grupo</th></tr></thead>
+    <tbody>
+      <tr data-group="a"><td>alfa</td><td>grupo a</td></tr>
+      <tr data-group="b"><td>beta</td><td>grupo b</td></tr>
+      <tr data-group="a"><td>gama</td><td>grupo a</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <h2>Estado vazio</h2>
+  {{ ui.empty_state("Título do estado vazio", "o que a área vai mostrar.", "por que ainda não há dados.", ["US-XXX"]) }}
+  <h2>Estado de erro</h2>
+  {{ ui.error_state("Título do erro", "Mensagem explicando o problema, sem segredos.") }}
+</section>
+
+<section class="panel">
+  <h2>Tema</h2>
+  <p class="muted">Tokens de cor, tipografia e espaçamento em <code>static/css/app.css</code> (seção <code>:root</code>), documentados no ADR-005.</p>
+  <div class="swatches">
+    <span class="swatch" style="background:var(--bg)">fundo</span>
+    <span class="swatch" style="background:var(--surface)">superfície</span>
+    <span class="swatch" style="background:var(--surface-2)">superfície elevada</span>
+    <span class="swatch" style="background:var(--accent);color:var(--on-accent)">destaque</span>
+    <span class="swatch pos-bg">alta ▲</span>
+    <span class="swatch neg-bg">queda ▼</span>
+    <span class="swatch warn-bg">atenção ◌</span>
+  </div>
+</section>
+{% endblock %}

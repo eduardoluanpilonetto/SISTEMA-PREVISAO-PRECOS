@@ -10,6 +10,11 @@ dependencies = [
     "alembic>=1.14,<2",
     "pydantic-settings>=2.6,<3",
     "structlog>=24.4",
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.32,<1",
+    "jinja2>=3.1,<4",
+    "httpx>=0.28,<1",
+    "tzdata>=2024.1",
 ]
 
 [project.scripts]
@@ -40,6 +45,10 @@ required-version = ">=0.5"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+filterwarnings = [
+    # Aviso do TestClient do Starlette sobre o httpx; não afeta o comportamento dos testes.
+    "ignore:Using `httpx` with `starlette.testclient`",
+]
 markers = [
     "db: teste de integração que precisa de PostgreSQL (servidor configurado ou embutido).",
 ]

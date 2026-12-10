@@ -1,0 +1,99 @@
+{#- Componentes padrão da interface (guia em /interno/componentes). -#}
+
+{% macro global_banner(text, kind="info") -%}
+<div class="banner banner-{{ kind }}" role="alert">
+  <span class="banner-icon" aria-hidden="true">{{ "⛔" if kind == "danger" else "ℹ" }}</span>
+  <span>{{ text }}</span>
+</div>
+{%- endmacro %}
+
+{#- Natureza do número (RN-033, RN-050): SIMULADO, REAL, SOMBRA, PRELIMINAR. -#}
+{% macro nature_badge(code, label=None, help=None) -%}
+{%- set known = {"SIMULADO": "simulado", "REAL": "real", "SOMBRA": "sombra", "PRELIMINAR": "preliminar"} -%}
+<span class="badge badge-nature badge-{{ known.get(code, 'unknown') }}"
+      {% if help %}title="{{ help }}"{% endif %}>{{ label or code }}</span>
+{%- endmacro %}
+
+{#- Origem do dado (RN-007): fonte e data/hora da coleta. -#}
+{% macro origin_badge(source_name, collected_at, with_utc=False) -%}
+<span class="badge badge-origin" title="Origem do dado">
+  <span aria-hidden="true">⇩</span> {{ source_name }}
+  {% if collected_at %}· coletado em {{ collected_at | datetime_br(with_utc=with_utc) }}{% endif %}
+</span>
+{%- endmacro %}
+
+{#- Estado de validação (D-09): não validado até a US-010; provisória para BTC/ETH (D-10). -#}
+{% macro validation_badge(status) -%}
+{%- if status == "valid" -%}
+<span class="badge badge-ok"><span aria-hidden="true">✓</span> validado</span>
+{%- elif status == "quarantined" -%}
+<span class="badge badge-danger"><span aria-hidden="true">⛔</span> em quarentena</span>
+{%- elif status == "provisional" -%}
+<span class="badge badge-warn" title="Fonte provisória — exchange de referência ainda não definida (Q-17)"><span aria-hidden="true">◐</span> provisória</span>
+{%- else -%}
+<span class="badge badge-warn" title="A validação de qualidade (US-010) ainda não existe"><span aria-hidden="true">◌</span> não validado</span>
+{%- endif -%}
+{%- endmacro %}
+
+{#- Estado vazio honesto: o que a tela mostra, por que está vazia e o que falta. -#}
+{% macro empty_state(title, what, why, stories=()) -%}
+<section class="empty-state" data-testid="empty-state">
+  <div class="empty-icon" aria-hidden="true">∅</div>
+  <h3>{{ title }}</h3>
+  <p><strong>O que esta área vai mostrar:</strong> {{ what }}</p>
+  <p><strong>Por que está vazia:</strong> {{ why }}</p>
+  {% if stories %}
+  <p class="muted"><strong>Falta entregar:</strong> {{ stories | join(", ") }} (ver <code>docs/backlog.md</code>).</p>
+  {% endif %}
+</section>
+{%- endmacro %}
+
+{% macro error_state(title, message) -%}
+<section class="error-state" role="alert">
+  <div class="empty-icon" aria-hidden="true">⛔</div>
+  <h3>{{ title }}</h3>
+  <p>{{ message }}</p>
+</section>
+{%- endmacro %}
+
+{#-
+  Cartão de métrica (RN-033, RN-037). Sem natureza, período, n ou "calculado em", o valor NÃO
+  é renderizado: aparece um erro de uso, para nunca exibir número sem contexto.
+-#}
+{% macro metric_card(label, value=None, nature=None, period=None, n=None, computed_at=None) -%}
+{%- set missing = [] -%}
+{%- if not nature %}{% set _ = missing.append("natureza") %}{% endif -%}
+{%- if not period %}{% set _ = missing.append("período") %}{% endif -%}
+{%- if n is none %}{% set _ = missing.append("n") %}{% endif -%}
+{%- if not computed_at %}{% set _ = missing.append("calculado em") %}{% endif -%}
+{%- if missing -%}
+<div class="metric-card metric-card-error" role="alert" data-testid="metric-card-error">
+  <span class="metric-label">{{ label }}</span>
+  <span class="metric-error"><span aria-hidden="true">⛔</span> Erro de uso do cartão de métrica: falta {{ missing | join(", ") }}. Valor não exibido.</span>
+</div>
+{%- else -%}
+<div class="metric-card">
+  <div class="metric-head"><span class="metric-label">{{ label }}</span>{{ nature_badge(nature) }}</div>
+  <div class="metric-value">{{ value }}</div>
+  <div class="metric-meta">{{ period }} · n = {{ n }} · calculado em {{ computed_at | datetime_br }}</div>
+</div>
+{%- endif -%}
+{%- endmacro %}
+
+{#- Cartão de leiaute sem valor (estado vazio de métricas): só rótulo e natureza. -#}
+{% macro metric_placeholder(label, nature) -%}
+<div class="metric-card metric-card-empty">
+  <div class="metric-head"><span class="metric-label">{{ label }}</span>{{ nature_badge(nature) }}</div>
+  <div class="metric-value metric-value-empty">sem dados</div>
+  <div class="metric-meta">aguardando cálculo pelos jobs</div>
+</div>
+{%- endmacro %}
+
+{#- Variação com ícone e texto, nunca só cor (RNF-012). -#}
+{% macro change(value) -%}
+{%- if value is none -%}<span class="muted">—</span>
+{%- elif value > 0 -%}<span class="pos"><span aria-hidden="true">▲</span> {{ value | percent }}<span class="sr-only"> (alta)</span></span>
+{%- elif value < 0 -%}<span class="neg"><span aria-hidden="true">▼</span> {{ value | percent }}<span class="sr-only"> (queda)</span></span>
+{%- else -%}<span class="flat"><span aria-hidden="true">■</span> {{ value | percent }}<span class="sr-only"> (estável)</span></span>
+{%- endif -%}
+{%- endmacro %}

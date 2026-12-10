@@ -1,0 +1,13 @@
+TradingView Lightweight Charts™
+Copyright (c) 2026 TradingView, Inc. https://www.tradingview.com/
+
+Versão incorporada: 5.4.0 (pacote npm "lightweight-charts", licença Apache-2.0).
+Arquivo: lightweight-charts.standalone.production.js
+SHA-256: c46c8cf0ece6dbb2c827220ac3c4f530b839766b3f87ec604c6e4a4587f48cbd
+Obtido em 2026-12-10 com `npm pack lightweight-charts@5` (integridade npm
+sha512-DElrN5H4pUYve0///f+BlhfIZpR9jrBuFp/ti+sawcJZld/0Jy3ydlBg2iDExfYUKP7qyeAkrQtlDuhlMd8LKw==).
+Inclui partes do tslib (c) Microsoft Corporation, licença BSD Zero Clause.
+
+Obrigação de atribuição (README do pacote): exibir este aviso e um link para
+https://www.tradingview.com/ na página disponível aos usuários. Cumprida pela opção
+`attributionLogo` do gráfico e pela página "Sobre e licenças" (/sobre) da interface.

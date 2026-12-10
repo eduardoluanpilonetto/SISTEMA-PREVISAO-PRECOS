@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     # Papel de banco da aplicação que recebe permissões de DML nas migrações.
     app_db_role: str = Field(default="sinais_app", pattern=r"^[a-z_][a-z0-9_]{0,62}$")
     log_dir: Path = Field(default=Path("var/logs"))
+    # Interface web (RN-036): só loopback por padrão; outro endereço exige configuração explícita.
+    web_host: str = Field(default="127.0.0.1")
+    web_port: int = Field(default=8000, ge=1, le=65535)
     log_level: str = Field(default="INFO")
 
 

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Sobre, fontes e licenças{% endblock %}
+{% block heading %}Sobre, fontes e licenças{% endblock %}
+{% block content %}
+<section class="panel">
+  <h2>Fontes de dados</h2>
+  {% if sources %}
+  <table class="data-table">
+    <thead><tr><th>Fonte</th><th>Endereço</th><th>Termos de uso</th><th>Restrições</th><th>Situação</th></tr></thead>
+    <tbody>
+    {% for s in sources %}
+      <tr>
+        <td>{{ s.name }}</td>
+        <td><code>{{ s.endpoint }}</code></td>
+        <td><a href="{{ s.terms_url }}" rel="noreferrer" target="_blank">termos</a> <span class="muted">(lidos em {{ s.terms_read_on | date_br }})</span></td>
+        <td>{{ s.restrictions }}</td>
+        <td>{% if s.provisional %}{{ ui.validation_badge("provisional") }}{% else %}<span class="muted">em uso</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">Nenhuma fonte cadastrada no catálogo.</p>
+  {% endif %}
+</section>
+<section class="panel">
+  <h2>Componentes de terceiros</h2>
+  <p><strong>TradingView Lightweight Charts™</strong> — Copyright (c) TradingView, Inc.,
+    <a href="https://www.tradingview.com/" rel="noreferrer" target="_blank">https://www.tradingview.com/</a>.
+    Licença Apache 2.0 (<a href="/static/vendor/lightweight-charts/LICENSE">texto da licença</a>,
+    <a href="/static/vendor/lightweight-charts/NOTICE">aviso de atribuição</a>).</p>
+  <p class="muted">Os padrões de tela (lista de ativos, gráfico de candles com volume, painel de sinais, cartões de métricas) seguem convenções genéricas de plataformas de análise de mercado, sem reproduzir marca, logotipo, paleta ou leiaute de produto específico (ADR-005).</p>
+</section>
+{% endblock %}

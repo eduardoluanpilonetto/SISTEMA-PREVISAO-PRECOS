@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="empty-state" data-testid="under-construction">
+  <div class="empty-icon" aria-hidden="true">⚒</div>
+  <h3>Tela em construção</h3>
+  <p>A seção <strong>{{ section.title }}</strong> ainda não tem tela.</p>
+  <p class="muted"><strong>História que a entrega:</strong> {{ section.stories | join(", ") }} (ver <code>docs/backlog.md</code>).</p>
+</section>
+{% endblock %}
