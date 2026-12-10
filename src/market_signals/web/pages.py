@@ -12,6 +12,7 @@ from market_signals.timeutils import utc_now
 from market_signals.universe import Asset, Universe
 from market_signals.web.app import render
 from market_signals.web.asset_views import build_asset_row, build_asset_rows, chart_payload
+from market_signals.web.empty_screens import SCREENS_BY_SLUG, EmptyScreen
 from market_signals.web.formatting import format_elapsed
 from market_signals.web.health_views import PENDING_BLOCKS, STATUS_LABELS, build_asset_health
 from market_signals.web.read_model import MarketReader
@@ -103,6 +104,14 @@ def health_page(
     return render(request, "health.html", SECTIONS_BY_SLUG["saude"], context)
 
 
+def _empty_screen_route(screen: EmptyScreen):  # type: ignore[no-untyped-def]
+    def page(request: Request) -> Response:
+        context = {"screen": screen}
+        return render(request, "empty_screen.html", SECTIONS_BY_SLUG[screen.slug], context)
+
+    return page
+
+
 def register(app: FastAPI) -> set[str]:
     """Registra as telas implementadas e devolve os slugs de seção que elas cobrem."""
     html = {"methods": ["GET"], "response_class": HTMLResponse}
@@ -110,4 +119,7 @@ def register(app: FastAPI) -> set[str]:
     app.add_api_route("/ativos/{asset_id}", asset_detail_page, **html)  # type: ignore[arg-type]
     app.add_api_route("/api/ativos/{asset_id}/candles", asset_candles_api, methods=["GET"])
     app.add_api_route("/saude", health_page, **html)  # type: ignore[arg-type]
-    return {"ativos", "saude"}
+    for screen in SCREENS_BY_SLUG.values():
+        path = SECTIONS_BY_SLUG[screen.slug].path
+        app.add_api_route(path, _empty_screen_route(screen), **html)  # type: ignore[arg-type]
+    return {"ativos", "saude", *SCREENS_BY_SLUG}

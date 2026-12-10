@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+{% if screen.risk_warning %}
+<div class="banner banner-warn" role="note" data-testid="risk-warning"><span class="banner-icon" aria-hidden="true">⚠</span><span>{{ texts.RISK_WARNING }}</span></div>
+{% endif %}
+
+{{ ui.empty_state("Ainda não há dados para esta tela", screen.what, screen.why, screen.stories) }}
+
+<p class="muted small">Leiaute de referência ({{ screen.requirement }}): blocos e colunas que a tela terá, sem valores. Nenhum número aqui é dado real ou de exemplo.</p>
+
+{% for block in screen.blocks %}
+<section class="panel" data-testid="layout-block">
+  <div class="panel-head">
+    <h2>{{ block.title }}</h2>
+    {% if block.nature %}{{ ui.nature_badge(block.nature) }}{% endif %}
+  </div>
+  {% if block.kind == "cards" %}
+  <div class="cards">
+    {% for label in block.items %}{{ ui.metric_placeholder(label, block.nature) }}{% endfor %}
+  </div>
+  {% elif block.kind == "table" %}
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr>{% for col in block.items %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+    <tbody><tr><td colspan="{{ block.items | length }}" class="muted">sem registros</td></tr></tbody>
+  </table>
+  </div>
+  {% else %}
+  <div class="chart-placeholder" role="img" aria-label="Gráfico ainda sem dados">
+    <p class="muted">Gráfico ainda sem dados: nada é desenhado até existirem valores calculados.</p>
+    <p class="muted small">Séries previstas: {{ block.items | join(", ") }}.</p>
+  </div>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}
