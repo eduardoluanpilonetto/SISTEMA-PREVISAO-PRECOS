@@ -32,10 +32,18 @@ def _equities_d1(ctx: JobContext) -> JobResult:
     return equities_d1_job(ctx)
 
 
+def _crypto_d1_provisional(ctx: JobContext) -> JobResult:
+    from market_signals.marketdata.collect_crypto_provisional import crypto_d1_provisional_job
+
+    return crypto_d1_provisional_job(ctx)
+
+
 JOBS: dict[str, Job] = {
     "example.heartbeat": example_heartbeat,
     # US-094: OHLCV bruto D1 das ações do universo (B3 COTAHIST, ADR-006).
     "marketdata.equities_d1": _equities_d1,
+    # US-095: BTC/USDT e ETH/USDT D1, fonte provisória, só visualização (ADR-006, D-10).
+    "marketdata.crypto_d1_provisional": _crypto_d1_provisional,
 }
 
 

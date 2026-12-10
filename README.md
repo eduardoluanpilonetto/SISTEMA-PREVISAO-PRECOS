@@ -95,6 +95,13 @@ execução não gravado em `job_runs` (o log `job_finished` vale); `2` erro de u
 .\.venv\Scripts\market-signals.exe jobs run marketdata.equities_d1 --param start=2026-11-01 --param refresh=true
 ```
 
+BTC/USDT e ETH/USDT (fonte **provisória**, só visualização; não decide a exchange de referência,
+Q-17). Dia UTC; só candles fechados; padrão: 12 meses até ontem (UTC):
+
+```powershell
+.\.venv\Scripts\market-signals.exe jobs run marketdata.crypto_d1_provisional
+```
+
 - Grava em `candle_versions` (somente-inserção): uma versão por ativo, fonte e pregão. Rodar de
   novo não duplica; um valor alterado pela fonte vira **versão nova** (a original fica).
 - `available_at`: momento real da coleta quando coletado no próprio dia do pregão; senão

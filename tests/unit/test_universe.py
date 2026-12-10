@@ -166,7 +166,7 @@ def test_visualization_asset_never_receives_signal(config_copy: Path) -> None:
         'tickers = [{ symbol = "TST/USDT", valid_from = 2020-01-01, source_symbol = "TSTUSDT" }]\n',
     )
     universe = load_universe(config_copy)
-    assert [a.id for a in universe.visualization_assets()] == ["teste_cripto"]
+    assert "teste_cripto" in [a.id for a in universe.visualization_assets()]
     assert universe.asset("teste_cripto").role is AssetRole.VISUALIZATION
     assert "teste_cripto" not in {a.id for a in universe.signal_assets(date(2026, 12, 10))}
     assert "teste_cripto" not in {a.id for a in universe.active_equities(date(2026, 12, 10))}

@@ -4,7 +4,7 @@
 # Papel `universe` = universo de ações que recebe sinal; `visualization` = só visualização
 # (BTC/ETH provisórios, US-095), fora de qualquer universo de sinais.
 version = "2026-12-10.1"
-description = "Lista padrão de 15 ações da Q-06 (a confirmar com o fundador)."
+description = "Lista padrão de 15 ações da Q-06 (a confirmar com o fundador) e BTC/ETH provisórios (só visualização)."
 
 [[assets]]
 id = "petrobras_pn"
@@ -155,3 +155,23 @@ market = "B3"
 quote_currency = "BRL"
 primary_source = "b3_cotahist"
 tickers = [{ symbol = "EQTL3", valid_from = 1990-01-01 }]
+
+[[assets]]
+id = "bitcoin_usdt_provisional"
+name = "Bitcoin (BTC/USDT, fonte provisória)"
+asset_class = "crypto"
+role = "visualization"
+market = "Binance (provisória)"
+quote_currency = "USDT"
+primary_source = "binance_spot_public"
+tickers = [{ symbol = "BTC/USDT", valid_from = 2017-01-01, source_symbol = "BTCUSDT" }]
+
+[[assets]]
+id = "ether_usdt_provisional"
+name = "Ether (ETH/USDT, fonte provisória)"
+asset_class = "crypto"
+role = "visualization"
+market = "Binance (provisória)"
+quote_currency = "USDT"
+primary_source = "binance_spot_public"
+tickers = [{ symbol = "ETH/USDT", valid_from = 2017-01-01, source_symbol = "ETHUSDT" }]
