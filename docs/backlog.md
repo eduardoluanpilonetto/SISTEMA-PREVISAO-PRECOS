@@ -104,6 +104,7 @@ US-035 executa a primeira avaliação completa do modelo de ações contra basel
 ## 4. Em andamento
 
 - **US-001 — Fundação do projeto e ADR de stack** — engenheiro-software, iniciada em 2026-12-10. Parecer `docs/reviews/2026-12-10-US-001.md`: **APROVADO COM RESSALVAS**, sem bloqueantes no código (re-review b07c56b). **Não aceita ainda** pelo PO (DoP item 7): faltam os achados **5** (bootstrap em clone limpo com Docker, executado pelo fundador ou pelo engenheiro com Docker aberto) e **6** (remoto, CI verde, *branch protection* e PR que falha de propósito), que dependem do fundador. N1 e N3 saíram desta história e viraram a **US-091**. Com o adendo APROVADO, a US-001 vai para "Concluídas".
+- **US-091 a US-099 (fatia M1A)** — engenheiro-software, iniciadas em 2026-12-10, implementadas em sequência (um commit por história), aguardando parecer do revisor. Não concluídas: aceite é do PO.
 - **Próxima para o engenheiro: US-091** (ver M1A). Em seguida, US-092 e depois US-093. Enquanto a US-001 ocupar uma vaga esperando o fundador, o engenheiro pega uma história por vez; depois do aceite da US-001, US-092 e US-093 podem andar em paralelo (limite de 2 em andamento).
 
 ---

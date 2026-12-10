@@ -42,9 +42,15 @@ def _git_commit(root: Path) -> str | None:
 
 
 def _git_dirty(root: Path) -> bool | None:
-    """True se há alterações não commitadas em arquivos versionados (None: sem git)."""
-    out = _git(root, "status", "--porcelain", "--untracked-files=no")
-    return None if out is None else bool(out.strip())
+    """True se há alterações não commitadas em arquivos versionados, ou arquivos novos ainda não
+    versionados em código, migrações ou configuração (achado N4). None: sem git."""
+    tracked = _git(root, "status", "--porcelain", "--untracked-files=no")
+    untracked = _git(
+        root, "status", "--porcelain", "--untracked-files=all", "--", "src", "migrations", "config"
+    )
+    if tracked is None or untracked is None:
+        return None
+    return bool(tracked.strip()) or bool(untracked.strip())
 
 
 @lru_cache(maxsize=1)

@@ -181,14 +181,21 @@ Para refazer do zero: `docker compose down -v` (**apaga o volume do banco**; só
 - Tabelas imutáveis (sinais, versões de modelo etc., em histórias futuras) recebem, na migração,
   `append_only_ddl()` (`src/market_signals/db/immutability.py`) — `REVOKE UPDATE, DELETE,
   TRUNCATE` do papel da aplicação **e** gatilhos que recusam essas operações para qualquer papel —
-  e **devem** ser adicionadas a `IMMUTABLE_TABLES` no mesmo módulo. O teste permanente
-  `tests/integration/test_immutability_registry.py` confere gatilhos e privilégios de cada
-  tabela registrada.
+  e **devem** ser adicionadas a `IMMUTABLE_TABLES` no mesmo módulo.
+- **Classificação total (US-091):** toda tabela nova entra em `IMMUTABLE_TABLES` **ou** em
+  `MUTABLE_TABLES` (com justificativa escrita) na mesma migração. O teste permanente
+  `tests/integration/test_immutability_registry.py` fica vermelho se houver tabela não
+  classificada, se uma tabela fora de `MUTABLE_TABLES` der UPDATE/DELETE ao papel da aplicação
+  (inclusive `GRANT UPDATE (coluna)`) ou se um gatilho de imutabilidade não disparar na operação
+  normal (desabilitado, só em réplica, com `WHEN` ou `UPDATE OF coluna`).
 - **Idempotência obrigatória:** a trava de jobs evita concorrência acidental, mas cai se a
   conexão cair. Toda tabela de dados e de sinais precisa de chave natural única (ex.: ativo +
   data + versão do modelo) e gravação com `INSERT ... ON CONFLICT DO NOTHING` (ADR-001).
 - Instantes sempre com fuso: o adaptador do psycopg recusa `datetime` sem fuso em qualquer SQL.
-- Logs e `job_runs.error_message` passam pelo redator de segredos (`market_signals.redaction`).
+- Logs e `job_runs.error_message` passam pelo redator de segredos (`market_signals.redaction`):
+  mascara o valor de todo campo de log com nome sensível (`api_key`, `token`, `password`... também
+  aninhado), chaves entre aspas (repr/JSON), `Bearer` em qualquer caixa, forma codificada
+  (`%3D`) e senha de URL, mesmo com `@`.
 - Nova migração: `.\.venv\Scripts\alembic.exe revision -m "descricao"` (escreva o SQL à mão).
 
 ## Estrutura
