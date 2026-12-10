@@ -1,0 +1,32 @@
+# Banco de dados do MVP (ADR-001). Sobe com: docker compose up -d --wait
+# Senhas vêm do arquivo .env (não versionado), gerado por scripts/bootstrap.ps1.
+name: market-signals
+
+services:
+  db:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sinais_owner
+      POSTGRES_PASSWORD: ${SINAIS_DB_OWNER_PASSWORD:?Defina SINAIS_DB_OWNER_PASSWORD no .env}
+      POSTGRES_DB: sinais
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8"
+      SINAIS_APP_DB_ROLE: ${SINAIS_APP_DB_ROLE:-sinais_app}
+      SINAIS_DB_APP_PASSWORD: ${SINAIS_DB_APP_PASSWORD:?Defina SINAIS_DB_APP_PASSWORD no .env}
+      TZ: UTC
+      PGTZ: UTC
+    command: ["postgres", "-c", "timezone=UTC", "-c", "log_timezone=UTC"]
+    ports:
+      # Apenas na interface local do notebook; nunca exposto na rede.
+      - "127.0.0.1:${SINAIS_DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sinais_owner -d sinais"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  pgdata:

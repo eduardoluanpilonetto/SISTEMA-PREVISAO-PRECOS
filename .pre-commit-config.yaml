@@ -1,0 +1,24 @@
+# Ganchos locais: varredura de segredos e lint antes de cada commit.
+# Instalação: .venv\Scripts\pre-commit install   (feito pelo scripts/bootstrap.ps1)
+# As versões abaixo devem acompanhar as do uv.lock (detect-secrets e ruff).
+repos:
+  - repo: local
+    hooks:
+      - id: detect-secrets
+        name: detect-secrets (varredura de segredos)
+        language: python
+        additional_dependencies: ["detect-secrets==1.5.0"]
+        entry: detect-secrets-hook --baseline .secrets.baseline
+        exclude: ^uv\.lock$
+      - id: ruff
+        name: ruff (lint)
+        language: python
+        additional_dependencies: ["ruff==0.17.7"]
+        entry: ruff check --force-exclude
+        types_or: [python, pyi]
+      - id: ruff-format
+        name: ruff (formatação)
+        language: python
+        additional_dependencies: ["ruff==0.17.7"]
+        entry: ruff format --check --force-exclude
+        types_or: [python, pyi]

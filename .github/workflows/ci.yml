@@ -1,0 +1,68 @@
+# CI: nenhuma mudança é integrada com teste, lint, tipos ou varredura de segredos falhando.
+# Para bloquear o merge de fato, ative "branch protection" na branch main exigindo
+# os jobs abaixo (ver README, seção CI).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.13.14"
+
+jobs:
+  qualidade:
+    name: Lint, tipos e segredos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: ${{ env.UV_VERSION }}
+      - run: uv sync --frozen
+      - run: uv run --frozen ruff check .
+      - run: uv run --frozen ruff format --check .
+      - run: uv run --frozen mypy
+      - name: Varredura de segredos (detect-secrets)
+        run: git ls-files -z -- . ':!uv.lock' | xargs -0 uv run --frozen detect-secrets-hook --baseline .secrets.baseline
+
+  testes-linux:
+    name: Testes (Linux + PostgreSQL 16)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-bookworm
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only-throwaway  # pragma: allowlist secret
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      SINAIS_TEST_ADMIN_DATABASE_URL: postgresql://postgres:ci-only-throwaway@localhost:5432/postgres  # pragma: allowlist secret
+      SINAIS_REQUIRE_DB_TESTS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: ${{ env.UV_VERSION }}
+      - run: uv sync --frozen
+      - run: uv run --frozen pytest --cov --cov-report=term-missing
+
+  testes-windows:
+    name: Testes (Windows + PostgreSQL embutido)
+    runs-on: windows-latest
+    env:
+      SINAIS_REQUIRE_DB_TESTS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: ${{ env.UV_VERSION }}
+      - run: uv sync --frozen
+      - run: uv run --frozen pytest

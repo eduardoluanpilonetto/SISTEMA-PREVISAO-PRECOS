@@ -1,0 +1,42 @@
+# Ambientes virtuais e ferramentas
+.venv/
+.tools/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Segredos e configuracao local (NUNCA versionar)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Dados, logs e artefatos gerados em tempo de execucao
+var/
+data/
+logs/
+*.jsonl
+*.parquet
+*.dump
+*.sql.gz
+backups/
+
+# Testes, cobertura e caches
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+.mypy_cache/
+.ruff_cache/
+
+# IDE / SO
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+.claude/settings.local.json
