@@ -1,6 +1,6 @@
 # Backlog — MVP "Previsão confiável e comprovada"
 
-**Versão:** 1.0 — 2026-12-10
+**Versão:** 1.1 — 2026-12-10 (repriorização: fatia M1A "Primeira tela com dados reais", pedido do fundador; ver 2.6)
 **Responsável:** product-owner
 **Base:** requisitos v0.2 (`docs/requisitos/`, 51 RN, 61 RF, 18 RNF)
 **Contexto:** MVP interno, sem controle de acesso nem nada comercial. Roda no notebook Windows do fundador. Objetivo: provar, com forward test de meses acompanhado por interface web, se a previsão é confiável (RN-035) antes de vender.
@@ -65,19 +65,34 @@ US-035 executa a primeira avaliação completa do modelo de ações contra basel
 | M5 Cripto top 100 | Alto | Média (depende de Q-18/Q-21) | Alta, mas só depois das respostas | Muito alto | Quinto: extensão sobre base pronta |
 | M6 Operação e robustez | Médio | Baixa a média | Média | Baixo | Sexto: fecha lacunas antes do marco oficial |
 
+### 2.6 Repriorização v1.1: primeira tela com dados reais (M1A), antes do resto do M1
+
+**Pedido do fundador (2026-12-10), depois de testar a US-001:** "preciso de tela, quero uma pra ver as coisas, já pode implementar uma interface bem feita com base em outros sistemas semelhantes do mercado".
+
+**Decisão:** aceito antecipar uma **fatia vertical pequena** (M1A, US-091 a US-099 mais US-005 e US-008 trazidas para cima), e **não** o M4 inteiro. Motivos:
+1. **Honestidade é inegociável.** Não há dados de mercado, modelo nem sinais. A interface só pode mostrar o que existe de verdade: preços reais coletados, com a origem visível, e execuções de jobs. Tudo o que depende de modelo (sinais, desempenho, calibração, backtest, carteira, prontidão) aparece em **estado vazio honesto**, explicando o que falta. **Nenhum dado fictício, de exemplo ou aleatório** é exibido, nem esmaecido ou rotulado "exemplo" (regra da fatia, coberta por teste automatizado nas US-092 e US-099).
+2. **Pouco desperdício.** US-005 e US-008 já eram as próximas do M1 e são a base de qualquer dado; a coleta (US-094) antecipa partes de US-009 e US-013 sem duplicar; o esqueleto (US-092), o gráfico (US-097) e a saúde (US-098) absorvem partes de US-050, US-056 e US-053. O trabalho realmente novo é o mini-spike (US-093), a coleta provisória de BTC/ETH (US-095), a lista de ativos (US-096) e os estados vazios (US-099).
+3. **Ganho real de produto:** o fundador passa a ver os dados que alimentarão o modelo, e a decisão de stack de interface (ADR-005) sai cedo, quando é barata.
+4. **Custo assumido:** o início do M2 e, portanto, do relógio do forward test (2.1) atrasa pelo tamanho do trabalho novo (aprox. 1 M + 3 P). O resto da interface continua depois do M3 (2.3 permanece válido).
+
+**Pré-requisitos técnicos (achados do re-review da US-001):** N3 (redator de segredos) antes da primeira chamada a API externa e N1 (classificação total de tabelas) antes da primeira tabela imutável (a tabela versionada de candles da US-008). Os dois entram na **US-091**, primeira história da fatia.
+
+**Pontuação (valor × urgência × redução de risco ÷ esforço):** US-091 (valor médio, urgência alta, risco alto, esforço P) → primeiro; US-092/US-093 (valor alto para o fundador, decisão de stack e de fonte cedo, P/M) → em paralelo logo depois; US-005/US-008/US-094 (pré-requisito de qualquer preço real) → em sequência; telas com dados (US-096 a US-098) → depois; US-095 (cripto provisório) e US-099 (estados vazios) → menor valor marginal, podem ser cortadas sem quebrar a fatia.
+
 ---
 
 ## 3. Marcos (incrementos)
 
 | Marco | Objetivo | Histórias | Qtde | Critério de saída |
 |-------|----------|-----------|------|-------------------|
-| **M1 — Fundação e dados de ações** | Projeto de pé, decisões de risco tomadas em ADR e 15 ações da B3 com dados D1 confiáveis, ponto no tempo, versionados, desde 2010 | US-001 a US-017 | 17 | Relatório de qualidade mostra ≥ 98% de dias válidos por ação; quarentena e reconciliação ativas (O1) |
+| **M1A — Primeira tela com dados reais** (antecipado na v1.1) | Interface local no ar com preços D1 reais das 15 ações (e BTC/ETH provisórios), origem do dado visível, saúde das execuções e telas de modelo em estado vazio honesto | US-091 a US-099, mais US-005 e US-008 (vindas do M1) | 9 novas + 2 movidas | Fundador abre a interface em localhost e vê lista de ativos, gráfico de candles e saúde com dados reais; nenhuma tela mostra dado fictício (teste) |
+| **M1 — Fundação e dados de ações** | Projeto de pé, decisões de risco tomadas em ADR e 15 ações da B3 com dados D1 confiáveis, ponto no tempo, versionados, desde 2010 | US-001 a US-017 (US-005 e US-008 executadas no M1A) | 17 | Relatório de qualidade mostra ≥ 98% de dias válidos por ação; quarentena e reconciliação ativas (O1) |
 | **M2 — Backtest honesto de ações** | Saber, com walk-forward sem vazamento, custos e baselines, se o modelo de ações supera alternativas triviais | US-018 a US-035 | 18 | Relatório SIMULADO completo com gate G1–G11 avaliado e decisão do fundador registrada (O2) |
 | **M3 — Sinais e forward test de ações** | Gravar sinais diários de forma imutável, ancorada e pontual no notebook, apurar e medir (forward test PRELIMINAR) | US-036 a US-049 | 14 | Geração diária agendada rodando, sinais ancorados, apurados, métricas e carteira calculadas; backup externo ativo (O3) |
 | **M4 — Interface web interna** | O fundador acompanha sinais, desempenho real x backtest, calibração, saúde e prontidão pela interface | US-050 a US-066 | 17 | Todas as telas de ações no ar em localhost, com rótulos e aviso de risco (O5); prontidão C1–C11 calculada (O4) |
 | **M5 — Cripto top 100** | Estender a fatia vertical para o top 100 cripto ponto no tempo, sem viés de sobrevivência | US-067 a US-085 | 19 | Backtest de cripto com gate G1–G13; sinais diários de cripto gravados no prazo (se Q-21 permitir); tela do universo |
 | **M6 — Operação e robustez** | Proteções automáticas, revalidação, migração testada, desempenho medido e documentação | US-086 a US-090 | 5 | Suspensão automática ativa; restauração em VM Linux comprovada; RNF-010 medido |
-| **Total** | | | **90** | |
+| **Total** | | | **99** | |
 
 **Dependências externas por marco:**
 - M1 a M4: nenhuma pergunta do fundador bloqueia. Q-06 (lista de ações) e Q-23 (destino da âncora e do backup) seguem o padrão adotado.
@@ -88,7 +103,8 @@ US-035 executa a primeira avaliação completa do modelo de ações contra basel
 
 ## 4. Em andamento
 
-- **US-001 — Fundação do projeto e ADR de stack** — engenheiro-software, iniciada em 2026-12-10. Implementação entregue; aguarda parecer do `revisor-codigo` (ADR-001 em `docs/adr/ADR-001-stack.md`).
+- **US-001 — Fundação do projeto e ADR de stack** — engenheiro-software, iniciada em 2026-12-10. Parecer `docs/reviews/2026-12-10-US-001.md`: **APROVADO COM RESSALVAS**, sem bloqueantes no código (re-review b07c56b). **Não aceita ainda** pelo PO (DoP item 7): faltam os achados **5** (bootstrap em clone limpo com Docker, executado pelo fundador ou pelo engenheiro com Docker aberto) e **6** (remoto, CI verde, *branch protection* e PR que falha de propósito), que dependem do fundador. N1 e N3 saíram desta história e viraram a **US-091**. Com o adendo APROVADO, a US-001 vai para "Concluídas".
+- **Próxima para o engenheiro: US-091** (ver M1A). Em seguida, US-092 e depois US-093. Enquanto a US-001 ocupar uma vaga esperando o fundador, o engenheiro pega uma história por vez; depois do aceite da US-001, US-092 e US-093 podem andar em paralelo (limite de 2 em andamento).
 
 ---
 
@@ -113,6 +129,173 @@ US-035 executa a primeira avaliação completa do modelo de ações contra basel
 **Estimativa:** M
 **Justificativa da prioridade:** pré-requisito de todas as histórias; decisões de stack e de banco são caras de mudar depois e afetam a imutabilidade (RNF-003) e a migração (RNF-002).
 
+---
+
+### M1A — Primeira tela com dados reais (antecipado na v1.1, ver 2.6)
+
+**Ordem da fatia:** US-091 → US-092 → US-093 → US-005 → US-008 → US-094 → US-095 → US-096 → US-097 → US-098 → US-099.
+US-092 não depende de dados e pode andar em paralelo com US-093/US-005/US-008. US-096 a US-098 dependem de US-094. US-095 e US-099 podem ser cortadas sem quebrar a fatia.
+
+**Regra da fatia (vale para todas as histórias M1A):** nenhum dado fictício, de exemplo, aleatório ou "ilustrativo" é exibido na interface ou gravado no banco oficial. Fixtures existem só nos testes. Todo preço exibido mostra a origem (fonte e data/hora da coleta) e o estado de validação ("não validado" até a US-010; "provisória" para BTC/ETH).
+
+**DoP adicional para histórias de tela (US-092, US-096 a US-099):** capturas de tela de cada tela entregue anexadas ao parecer do revisor; conferência em Chrome, Edge e Firefox recentes com largura ≥ 1366 px (RNF-012); teste automatizado de renderização com banco vazio e com fixture.
+
+### US-091 — Pendências da fundação antes de dados externos: classificação total de tabelas (N1) e redator de segredos (N3)
+**Como** fundador, **quero** que nenhuma tabela nova fique sem classificação de imutabilidade e que nenhuma credencial de API vaze em logs ou no banco, **para** começar a coletar dados externos e gravar séries versionadas sem abrir brechas na imutabilidade e no sigilo.
+**Requisitos:** RNF-003, RNF-011, RNF-009; achados **N1** e **N3** do parecer `docs/reviews/2026-12-10-US-001.md` (adendo b07c56b)
+**Critérios de aceite:**
+- Dado o schema `public`, quando o teste permanente roda, então toda tabela (exceto `alembic_version`) está em `IMMUTABLE_TABLES` ou em `MUTABLE_TABLES` com justificativa escrita (hoje: `job_runs`); uma tabela não classificada deixa o teste vermelho (controle negativo).
+- Dado uma tabela fora de `MUTABLE_TABLES`, quando o papel da aplicação tem UPDATE ou DELETE nela, inclusive por coluna (`GRANT UPDATE (coluna)`), então o teste fica vermelho (controle negativo).
+- Dado cada caso de falso negativo do achado N3 — campo de log com nome sensível (`api_key=...` e aninhado `{"token": ...}`), chave entre aspas em repr ou JSON (`{'api_key': ...}`, `{"apikey": ...}`, `{'X-API-Key': ...}`), `bearer` em minúsculas, forma codificada (`client_secret%3D...`) e senha com `@` em URL —, quando passa pelo log ou por `job_runs.error_message`, então o valor sai mascarado (um teste por caso).
+- Dado texto comum (`items_processed=5`, mensagens do PostgreSQL de chave duplicada e de autenticação), quando passa pelo redator, então continua legível.
+**Fora do escopo:** N2, N4 e N5 (MENOR) podem entrar se couberem no tamanho P; não são condição de aceite. N5 e o achado 7 continuam ligados à história de RF-059 (US-039/US-053).
+**Definição de pronto:** DoP padrão + parecer do revisor marcando N1 e N3 como resolvidos.
+**Estimativa:** P
+**Justificativa da prioridade:** pré-requisito duro da fatia: N3 antes da primeira chamada a API externa (US-093 em diante) e N1 antes da primeira tabela imutável (candles versionados, US-008). Barato (o revisor estima ~15 linhas para N1) e fecha a dívida da fundação enquanto o fundador resolve os achados 5 e 6 da US-001.
+
+### US-092 — ADR-005 da interface e esqueleto da aplicação web (leiaute, navegação, tema, componentes)
+**Como** fundador, **quero** uma aplicação web local com leiaute, navegação, tema e componentes padronizados, inspirada em padrões consagrados de plataformas de análise de mercado, **para** ter desde já um lugar único para acompanhar o sistema, sobre o qual todas as telas serão construídas.
+**Requisitos:** RF-035, RN-030, RN-033, RN-036, RN-037, RN-050, RNF-006, RNF-012, RNF-014; ADR-001 (FastAPI + Uvicorn em 127.0.0.1)
+**Critérios de aceite:**
+- Dado o ADR-005, quando lido, então registra e justifica: tecnologia de telas (templates no servidor x SPA, considerando time de uma pessoa, notebook Windows e migração para Linux), biblioteca de gráfico de candles e de tabelas com **licença registrada** (compatível com uso comercial futuro; obrigações de atribuição anotadas), custo dentro do teto da Q-10 e o quadro de **padrões de mercado adotados** (lista de ativos com último preço e variação, gráfico de candles com volume, painel de sinais, cartões de métricas, quadro de critérios), descritos como padrões genéricos, **sem** reproduzir marca, logotipo, nome, paleta ou leiaute de um produto específico.
+- Dado a configuração padrão, quando o servidor sobe, então só aceita conexões de 127.0.0.1 e ::1; se configurado para outra interface, registra aviso no log e exibe a faixa "acesso sem autenticação habilitado na rede" em todas as telas (teste automatizado).
+- Dado o menu, quando aberto, então tem todas as seções do RF-035 na ordem do requisito; a seção sem conteúdo abre uma tela "em construção" que informa qual história a entrega (substituída pelos estados vazios da US-099).
+- Dado qualquer tela, quando aberta, então mostra o rótulo **PRELIMINAR (notebook)** (não há marco oficial, RN-050), o aviso de risco da RN-030 e o indicador "última atualização de dados", que mostra "nenhum dado coletado ainda" enquanto não houver coleta.
+- Dado o guia de componentes (rota interna documentada), quando aberto, então mostra os componentes padrão: tabela ordenável e filtrável, cartão de métrica, selo de natureza (SIMULADO, REAL, SOMBRA, PRELIMINAR), selo de origem do dado (fonte e data/hora da coleta), selo de validação, estado vazio, estado de erro e faixa global. O guia usa só textos de placeholder sem números de preço ou métrica.
+- Dado o cartão de métrica, quando chamado sem natureza, período, n ou "calculado em", então não renderiza o valor e mostra erro de uso (teste; RN-033, RN-037).
+- Dado o tema, quando documentado, então tem tokens de cor, tipografia e espaçamento, contraste mínimo WCAG AA e cores de positivo/negativo e acerto/erro sempre acompanhadas de ícone ou texto (RNF-012).
+- Dado datas e números, quando exibidos, então estão em pt-BR e horário de Brasília (cripto também em UTC); a interface não calcula métricas (RN-037).
+- Dado o banco vazio, quando todas as telas são abertas, então nenhuma mostra valor numérico de preço, métrica ou sinal (teste automatizado; regra da fatia).
+- Dado o README, quando seguido, então um comando único sobe a interface e o endereço local é informado.
+**Absorve da US-050:** ADR da stack de interface, escuta só local e faixa de rede, menu completo, PRELIMINAR, aviso de risco, pt-BR/horário e "não calcula métricas". **Fica na US-050:** faixa de alertas críticos, faixa de dias perdidos e indicador vermelho de geração atrasada.
+**Definição de pronto:** DoP padrão + DoP de telas do M1A + ADR-005 aprovado pelo revisor.
+**Estimativa:** M
+**Justificativa da prioridade:** é o pedido direto do fundador e a base de todas as telas; a decisão de stack de interface é barata agora e cara depois. Não depende de dados, por isso vem antes da coleta.
+
+### US-093 — Mini-spike: fonte provisória de preços D1 para visualização (15 ações e BTC/ETH)
+**Como** PO, **quero** escolher, em timebox curto, uma fonte gratuita cujos termos permitam uso interno, para OHLCV D1 **bruto** das 15 ações e para BTC/USDT e ETH/USDT, **para** começar a mostrar preços reais sem esperar os spikes completos (US-002 e US-003).
+**Requisitos:** RN-007, RN-002, RN-008 (sem decidir a exchange de referência), Q-14 (parcial), Q-17 (não decide)
+**Critérios de aceite:**
+- Dado o ADR-006, quando lido, então registra para ações uma fonte candidata e uma alternativa, com URL/endpoint, termos de uso (link e data da leitura), restrições (uso não comercial, redistribuição), horário típico de disponibilidade após o fechamento, se o OHLCV é bruto ou ajustado (exigido: bruto), limites de requisição e se exige chave.
+- Dado BTC/USDT e ETH/USDT, quando avaliados, então o ADR-006 registra uma fonte pública com os mesmos itens e declara explicitamente que a escolha **não** decide a Q-17 nem a exchange de referência da RN-008.
+- Dado uma amostra de 1 mês de 3 ações e dos 2 pares, quando comparada com um segundo site público, então as divergências estão anexadas ao ADR.
+- Dado o fim do timebox (1 dia), quando o spike termina, então riscos e novas dúvidas são repassados ao PO, sem código de produção e sem chave no repositório.
+**Relação com outras histórias:** antecipa a parte "OHLCV bruto de ações" da US-002, que continua necessária (secundária, eventos, CDI, Ibovespa, calendário, divergências em eventos) e **confirma ou substitui** a fonte do ADR-006. Não antecipa a US-003.
+**Definição de pronto:** ADR-006 aprovado pelo revisor; dúvidas registradas na seção 7.
+**Estimativa:** P (timebox 1 dia)
+**Justificativa da prioridade:** sem fonte escolhida não há dado real para mostrar; o timebox curto limita o risco de escolher às pressas, e a US-002 revisa a escolha antes de qualquer modelo.
+
+### US-005 — Catálogo de fontes e universo de ações configurável *(movida do M1 na v1.1)*
+**Como** engenheiro, **quero** um catálogo de fontes e um arquivo versionado com o universo de ações validado por schema, **para** que todo dado tenha origem e termos conhecidos e o universo seja rastreável.
+**Requisitos:** RN-001 (ações), RN-007, RF-001 (ações)
+**Critérios de aceite:**
+- Dado o arquivo de configuração, quando carregado, então é validado contra schema (campos obrigatórios, ids únicos, fonte existente no catálogo) e a execução falha se for inválido.
+- Dado o universo configurado, quando o sistema lista ações ativas, então retorna exatamente as 15 da versão vigente (lista padrão da Q-06).
+- Dado que um ticker muda com data de vigência, quando cadastrado, então o histórico permanece contínuo sob o mesmo id interno.
+- Dado que um ativo é removido do universo, quando a função de universo ativo é consultada, então ele não aparece entre os ativos que recebem sinal e seu histórico continua consultável.
+- Dado uma série sem fonte registrada no catálogo, quando um job tenta usá-la, então falha com erro explícito.
+- Dado uma execução de job, quando registrada, então guarda o hash da configuração de universo usada.
+- *(v1.1)* Dado a fonte do ADR-006, quando cadastrada no catálogo, então tem nome, URL/endpoint, termos (link e data da leitura), restrições e a marca "provisória" quando aplicável, para ser exibida na interface.
+**Estimativa:** P
+**Justificativa da prioridade:** base de identificação de ativos e fontes para toda a ingestão; trazida para o M1A porque a origem visível do dado depende dela.
+
+### US-008 — Armazenamento ponto no tempo de candles com versões e consulta "as of" *(movida do M1 na v1.1)*
+**Como** engenheiro, **quero** armazenar candles com `available_at`, fonte e versões, e consultar o estado "como conhecido em" uma data, **para** garantir que nenhuma decisão use dado do futuro.
+**Requisitos:** RN-002, RN-006, RF-008, RNF-007, RNF-003
+**Critérios de aceite:**
+- Dado um candle de ação, quando armazenado, então contém data do pregão, OHLCV com a precisão da fonte, `available_at` em UTC, fonte e versão.
+- Dado uma correção de candle, quando gravada, então gera nova versão e a original continua armazenada.
+- Dado uma consulta "as of" para a data X, quando executada, então retorna exatamente as versões com `available_at ≤ X`.
+- Dado um candle corrigido em D+3, quando consultado "as of" D, então retorna a versão original.
+- *(v1.1)* Dado a tabela de versões de candles, quando criada, então está registrada em `IMMUTABLE_TABLES` (somente inclusão) e coberta pelo teste permanente da US-091.
+- *(v1.1)* Dado um candle de cripto, quando armazenado, então o mesmo modelo comporta o dia UTC (RN-002) sem mudança de schema.
+- *(v1.1)* Dado um candle, quando armazenado, então tem estado de validação; enquanto a US-010 não existir, todo candle fica "não validado" e a consulta de dados válidos (a que features, treino e sinais vão usar) não o retorna.
+**Estimativa:** M
+**Justificativa da prioridade:** núcleo da proteção contra look-ahead (RN-006); tudo que vem depois lê daqui. Trazida para o M1A para que os primeiros preços reais já nasçam no armazenamento definitivo, sem tabela descartável.
+
+### US-094 — Coleta de preços D1 de ações sob demanda, com origem registrada
+**Como** fundador, **quero** rodar pela CLI a coleta do OHLCV bruto D1 das 15 ações para um período, gravando fonte e momento da coleta, **para** ver preços reais na interface e iniciar a base que a ingestão diária vai completar.
+**Requisitos:** RF-002 (parcial), RF-004 (parcial), RN-002, RN-006, RN-007, RF-009; ADR-006
+**Critérios de aceite:**
+- Dado o comando com período (padrão documentado no README), quando executado, então grava pela camada da US-008 um candle por ação e pregão retornado pela fonte, com OHLCV na precisão da fonte, fonte do catálogo e `available_at`.
+- Dado um candle do dia coletado no próprio dia, quando gravado, então `available_at` é o momento real da coleta; dado candles de dias anteriores, então `available_at` segue a convenção documentada (data do candle + fechamento + margem) e fica marcado "aproximado" (a mesma convenção que a US-013 usará).
+- Dado a reexecução para o mesmo período, quando termina, então não há duplicidade (chave natural com `ON CONFLICT DO NOTHING`, ADR-001); dado um valor alterado pela fonte, então gera nova versão e a original é preservada.
+- Dado falha da fonte, quando esgotadas as tentativas com recuo, então a execução registra os ativos com falha, a mensagem redigida (US-091) em `job_runs`, e os ativos coletados com sucesso ficam gravados.
+- Dado cada execução, quando registrada em `job_runs`, então tem `run_id`, nº de candles novos, nº de versões novas, ativos com falha e hash da configuração do universo.
+- Dado os candles gravados, quando consultados, então nada foi interpolado, preenchido com valor anterior ou ajustado por proventos.
+**Fora do escopo (fica onde está):** calendário e feriados, registro de lacunas e alerta das 20:00 BRT (US-009); histórico desde 2010, retomada após interrupção e relatório de cobertura (US-013); validação e quarentena (US-010); agendamento (US-040).
+**Estimativa:** M
+**Justificativa da prioridade:** primeiro dado real do produto; sem ela as telas M1A ficariam vazias.
+
+### US-095 — Coleta provisória de BTC/USDT e ETH/USDT D1 para visualização
+**Como** fundador, **quero** ver BTC e ETH com dados reais na interface, claramente marcados como fonte provisória, **para** acompanhar cripto desde já sem antecipar a decisão da exchange de referência.
+**Requisitos:** RN-002 (cripto), RN-007, RN-008, RF-003 (parcial), RNF-016 (parcial); ADR-006
+**Critérios de aceite:**
+- Dado um candle de 2026-03-10, quando consultado, então seu intervalo é 2026-03-10T00:00:00Z a 2026-03-10T23:59:59Z; só candles fechados são gravados, nunca o candle em formação.
+- Dado BTC e ETH, quando cadastrados, então são "ativos de visualização": não pertencem ao universo de ações nem ao universo cripto top 100 e não aparecem em nenhuma lista de ativos que recebem sinal (teste).
+- Dado a fonte, quando exibida em qualquer tela, então aparece o rótulo "fonte provisória — exchange de referência ainda não definida (Q-17)".
+- Dado a futura definição da exchange de referência (US-003), quando ela entrar, então a série provisória não é misturada nem renomeada como série de referência (RN-008); a referência entra como fonte própria.
+- Dado reexecução, quando termina, então não há duplicidade; os limites da fonte são respeitados com margem de 20% e recuo exponencial (sem antecipar o controle central da US-067).
+**Relação com outras histórias:** reaproveita o mecanismo da US-094; não absorve a US-073, que trata da exchange de referência e do universo.
+**Estimativa:** P
+**Justificativa da prioridade:** pedido do fundador de ver cripto; custo baixo sobre a US-094. Pode ser cortada sem quebrar a fatia.
+
+### US-096 — Tela Ativos: lista com último preço, variação e origem do dado
+**Como** fundador, **quero** uma lista dos ativos com último preço, variação e origem do dado, **para** ver de relance o que o sistema já coletou.
+**Requisitos:** RF-035 (seção Ativos), RN-007, RN-037, RNF-012
+**Critérios de aceite:**
+- Dado os ativos cadastrados, quando a tela é aberta, então há uma linha por ativo (15 ações e, se a US-095 estiver pronta, BTC/ETH em grupo separado), com ticker, classe, último fechamento bruto, data do pregão (cripto: dia UTC), variação do último fechamento sobre o anterior rotulada "bruta, sem ajuste de proventos", fonte, data/hora da coleta e selo "não validado" ou "provisória" quando aplicável.
+- Dado a variação, quando exibida, então foi calculada no servidor a partir dos candles armazenados (não no navegador), é idêntica em qualquer tela que a mostre e confere com fixture calculada à mão (ver D-08).
+- Dado um ativo sem candle, quando exibido, então mostra "sem dados coletados", nunca zero nem valor que pareça preço.
+- Dado a tabela, quando usada, então ordena por qualquer coluna e filtra por classe; o clique no ativo abre o gráfico (US-097).
+- Dado a lista, quando inspecionada, então não é editável pelo usuário (lista de acompanhamento personalizável não está nos requisitos; ver 7.1).
+**Estimativa:** P
+**Justificativa da prioridade:** é a "tela para ver as coisas" mais direta; depende só da US-094.
+
+### US-097 — Gráfico de candles por ativo (base)
+**Como** fundador, **quero** o gráfico de candles D1 de cada ativo com volume, zoom e seleção de período, **para** analisar visualmente os preços reais coletados.
+**Requisitos:** RF-038 (parte base), RNF-010, RNF-012, RN-007
+**Critérios de aceite:**
+- Dado um ativo com candles, quando o gráfico é aberto, então mostra candles D1 brutos, volume, zoom e seletor de período (1M, 6M, 1A, tudo); a dica ao passar o mouse mostra data, OHLCV, fonte, `available_at` e a marca "aproximado" quando houver.
+- Dado o gráfico, quando exibido, então a legenda informa a origem e "série bruta: sem ajuste de proventos e desdobramentos; eventos corporativos ainda não carregados".
+- Dado um dia sem candle, quando exibido, então aparece como ausência, sem interpolação.
+- Dado BTC ou ETH, quando exibidos, então o eixo de datas indica UTC e o rótulo "provisória" aparece.
+- Dado que não há sinais, quando o gráfico é aberto, então a área de legenda dos sinais diz "nenhum sinal registrado" e nada é desenhado no lugar.
+- Dado todo o histórico carregado de um ativo, quando o gráfico é aberto, então carrega em ≤ 3 s (a medição com 10 anos e sinais fica na US-056).
+**Absorve da US-056:** candles D1 brutos, volume, zoom, seleção de período. **Fica na US-056:** marcadores de sinais com resultado, eventos corporativos, série ajustada, janela do horizonte, média móvel do baseline, filtros de versão/estado/direção, escala de cinza dos marcadores, ≤ 3 s com 10 anos.
+**Estimativa:** M
+**Justificativa da prioridade:** o gráfico de candles é o padrão central de qualquer plataforma de análise e o primeiro lugar onde os sinais vão aparecer.
+
+### US-098 — Saúde dos dados e execuções de jobs (versão inicial)
+**Como** fundador, **quero** ver por ativo quando e de onde veio o último dado, e o histórico de execuções dos jobs, **para** saber se a coleta está funcionando.
+**Requisitos:** RF-046 (parte), RF-009, RNF-009
+**Critérios de aceite:**
+- Dado cada ativo, quando exibido, então mostra última data com candle, horário da última coleta, fonte e status da última tentativa (ok ou falha); dado uma falha hoje, então o ativo aparece em vermelho com ícone, mensagem redigida e horário.
+- Dado o histórico de execuções (`job_runs`), quando exibido, então mostra job, `run_id`, início, fim, duração, status, nº de itens e erro redigido, com filtro por job e status e paginação.
+- Dado uma execução com status `running`, quando exibida, então mostra há quanto tempo está em andamento, sem classificá-la como abandonada (isso depende da história de RF-059; achado 7 da US-001).
+- Dado os blocos ainda não disponíveis (lacunas, quarentena, divergências, eventos, cobertura, tarefas agendadas, pontualidade, backup, âncora, relógio, disco, consumo de API), quando a tela é aberta, então aparecem em estado vazio dizendo qual história os entrega.
+- Dado o status "atrasado", quando inspecionada a tela, então ele não é exibido nesta versão (depende do calendário B3 e da regra das 20:00 BRT da US-009).
+**Absorve da US-053:** última data, horário da última coleta, fonte, falha em vermelho com mensagem e horário, histórico de execuções com `run_id`. **Fica na US-053:** "atrasado", lacunas, quarentena, divergências, eventos, cobertura, operação (tarefas, calendário, pontualidade, backup, âncora, relógio), disco e consumo de API.
+**Estimativa:** M
+**Justificativa da prioridade:** dá ao fundador a primeira visão de confiabilidade (o dado chegou? de onde?), coerente com o objetivo de provar confiabilidade.
+
+### US-099 — Telas de sinais, desempenho, modelos e afins com estado vazio honesto
+**Como** fundador, **quero** que as seções Sinais atuais, Histórico de sinais, Desempenho real, Carteira simulada, Calibração, Backtests, Modelos, Alertas, Prontidão comercial, Diário e Universo cripto já existam com o leiaute de referência e expliquem o que falta, **para** enxergar o caminho até a prova sem ver números que ainda não existem.
+**Requisitos:** RF-036, RF-039, RF-040, RF-041, RF-042, RF-043, RF-044, RF-045, RF-047, RF-048, RF-056 (só leiaute e estado vazio), RN-030, RN-033, RN-037, RN-050
+**Critérios de aceite:**
+- Dado cada tela, quando aberta, então tem o leiaute de referência (blocos, colunas e cartões nomeados como no RF correspondente, sem valores) e um estado vazio que diz o que a tela vai mostrar, por que está vazia e quais histórias faltam (IDs do backlog). Exemplo para Sinais atuais: "Nenhum modelo foi treinado nem avaliado ainda. Pelas regras atuais, sinais só são gerados por um modelo que passou no gate de aceitação (em sombra ou aprovado)."
+- Dado qualquer uma dessas telas, quando renderizada, então não aparece nenhum número de métrica, probabilidade, sinal, curva ou gráfico com eixos que sugiram valor zero; não há dado de exemplo, nem esmaecido nem rotulado "exemplo" (teste automatizado).
+- Dado os blocos onde a natureza será exigida, quando exibidos, então os rótulos SIMULADO, REAL, SOMBRA e PRELIMINAR já aparecem nos cabeçalhos (RN-033, RN-050).
+- Dado as telas de sinais e desempenho, quando abertas, então mostram o aviso da RN-030.
+- Dado as histórias que trarão os dados (US-051, US-054, US-055, US-057 a US-061, US-063, US-066, US-084), quando entregues, então substituem o estado vazio e podem ajustar o leiaute.
+**Absorve da US-050:** as telas "em construção" das seções do RF-035 (passam a ser estados vazios explicativos). Não absorve critérios de dados de nenhuma história do M4.
+**Estimativa:** M
+**Justificativa da prioridade:** atende o pedido de "ver as telas" sem inventar números e mostra ao fundador, em cada tela, o que falta para a prova. Último da fatia porque não traz dado novo.
+
+---
+
+### M1 — Fundação e dados de ações (continuação)
+
 ### US-002 — Spike: fontes de dados de ações, eventos, CDI, Ibovespa e calendário (Q-14)
 **Como** PO, **quero** saber quais fontes gratuitas fornecem OHLCV bruto, eventos corporativos, CDI, Ibovespa e calendário B3, com termos de uso, horário de disponibilidade e qualidade, **para** construir o pipeline de ações sem retrabalho.
 **Requisitos:** RN-007, RN-009, RN-003, RN-004, RN-015 (CDI), Q-14
@@ -123,6 +306,7 @@ US-035 executa a primeira avaliação completa do modelo de ações contra basel
 **Definição de pronto:** ADR-002 aprovado pelo revisor; dúvidas registradas na seção 7.
 **Estimativa:** P (timebox 2 dias)
 **Justificativa da prioridade:** risco de dados alto (risco 4 da visão); define US-009, US-012, US-013, US-014 e US-016.
+**Nota v1.1:** recebe o ADR-006 (US-093) como insumo e deve **confirmar ou substituir** a fonte provisória de OHLCV de ações. Se substituir, a troca é mudança de catálogo registrada (sem modelo afetado, pois nenhum existe ainda), e os candles da fonte anterior continuam armazenados com a fonte original.
 
 ### US-003 — Spike: exchange de referência e agregador de capitalização cripto (Q-17; insumo para Q-18)
 **Como** fundador, **quero** uma comparação objetiva de exchanges e agregadores, com o custo cotado do histórico de capitalização, **para** decidir a Q-18 com informação e destravar o M5.
@@ -145,18 +329,7 @@ US-035 executa a primeira avaliação completa do modelo de ações contra basel
 **Estimativa:** P (timebox 1 dia de esforço, distribuído em 3 noites)
 **Justificativa da prioridade:** a Q-21 é de prioridade alta e define se o forward test de cripto é viável no notebook. Custo baixo, informação valiosa.
 
-### US-005 — Catálogo de fontes e universo de ações configurável
-**Como** engenheiro, **quero** um catálogo de fontes e um arquivo versionado com o universo de ações validado por schema, **para** que todo dado tenha origem e termos conhecidos e o universo seja rastreável.
-**Requisitos:** RN-001 (ações), RN-007, RF-001 (ações)
-**Critérios de aceite:**
-- Dado o arquivo de configuração, quando carregado, então é validado contra schema (campos obrigatórios, ids únicos, fonte existente no catálogo) e a execução falha se for inválido.
-- Dado o universo configurado, quando o sistema lista ações ativas, então retorna exatamente as 15 da versão vigente (lista padrão da Q-06).
-- Dado que um ticker muda com data de vigência, quando cadastrado, então o histórico permanece contínuo sob o mesmo id interno.
-- Dado que um ativo é removido do universo, quando a função de universo ativo é consultada, então ele não aparece entre os ativos que recebem sinal e seu histórico continua consultável.
-- Dado uma série sem fonte registrada no catálogo, quando um job tenta usá-la, então falha com erro explícito.
-- Dado uma execução de job, quando registrada, então guarda o hash da configuração de universo usada.
-**Estimativa:** P
-**Justificativa da prioridade:** base de identificação de ativos e fontes para toda a ingestão.
+> **US-005 — movida para o M1A (v1.1).**
 
 ### US-006 — Registro de alertas (base)
 **Como** engenheiro, **quero** um registro central de alertas com severidade e status, operável pela CLI, **para** que falhas de dados e de operação nunca fiquem silenciosas.
@@ -179,29 +352,20 @@ US-035 executa a primeira avaliação completa do modelo de ações contra basel
 **Estimativa:** P
 **Justificativa da prioridade:** usado por ingestão, alvo, prazos e apuração; barato e fundamental.
 
-### US-008 — Armazenamento ponto no tempo de candles com versões e consulta "as of"
-**Como** engenheiro, **quero** armazenar candles com `available_at`, fonte e versões, e consultar o estado "como conhecido em" uma data, **para** garantir que nenhuma decisão use dado do futuro.
-**Requisitos:** RN-002 (ações), RN-006, RF-008, RNF-007
-**Critérios de aceite:**
-- Dado um candle de ação, quando armazenado, então contém data do pregão, OHLCV com a precisão da fonte, `available_at` em UTC, fonte e versão.
-- Dado uma correção de candle, quando gravada, então gera nova versão e a original continua armazenada.
-- Dado uma consulta "as of" para a data X, quando executada, então retorna exatamente as versões com `available_at ≤ X`.
-- Dado um candle corrigido em D+3, quando consultado "as of" D, então retorna a versão original.
-**Estimativa:** M
-**Justificativa da prioridade:** núcleo da proteção contra look-ahead (RN-006); tudo que vem depois lê daqui.
+> **US-008 — movida para o M1A (v1.1).**
 
 ### US-009 — Ingestão diária D1 de ações
 **Como** engenheiro, **quero** um job idempotente que colete o OHLCV bruto do dia para as 15 ações, com novas tentativas e registro de lacunas, **para** ter os dados do pregão disponíveis para a geração de sinais.
 **Requisitos:** RF-002, RN-002, RN-005 (lacunas), RN-048 (backfill sem sinal), RF-009
+**Já entregue pela US-094 (v1.1, não repetir):** coleta do OHLCV bruto com fonte e `available_at`, idempotência por chave natural, novas tentativas com recuo, `available_at` = momento real da coleta. Esta história reaproveita aquele coletor e acrescenta o comportamento diário.
 **Critérios de aceite:**
-- Dado um dia de pregão, quando o job roda, então grava um candle por ação com `available_at` e fonte.
-- Dado que o job roda duas vezes no mesmo dia, quando termina, então não há candles duplicados.
+- Dado um dia de pregão, quando o job diário roda, então grava um candle por ação com `available_at` e fonte (via coletor da US-094).
 - Dado um feriado da B3, quando o job roda, então não cria candle e não registra lacuna.
 - Dado falha da fonte, quando esgotadas as tentativas, então registra a lacuna e cria alerta.
 - Dado que às 20:00 BRT de um dia de pregão faltam candles, quando a verificação roda, então cria alerta listando os ativos faltantes.
 - Dado que o job roda depois de a janela de geração terminar, quando coleta o candle, então grava com `available_at` igual ao momento real da coleta (backfill permitido, sem sinal retroativo).
-**Estimativa:** M
-**Justificativa da prioridade:** primeiro dado real do produto; pré-requisito da geração diária.
+**Estimativa:** P *(era M; parte absorvida pela US-094)*
+**Justificativa da prioridade:** pré-requisito da geração diária.
 
 ### US-010 — Validação de qualidade e quarentena automática (ações)
 **Como** engenheiro, **quero** que todo candle de ação passe pelas validações da RN-005 e vá para quarentena quando inválido ou suspeito, **para** que dado ruim nunca chegue a modelo, sinal ou apuração.
@@ -245,6 +409,7 @@ US-035 executa a primeira avaliação completa do modelo de ações contra basel
 - Dado o backfill concluído, quando gerado o relatório de cobertura, então informa por ativo primeira e última data, nº de candles, nº de lacunas e nº em quarentena.
 - Dado os candles históricos, quando registrados, então `available_at` segue a convenção documentada (data do candle + fechamento + margem) e está marcado como "aproximado".
 - Dado uma interrupção no meio da carga, quando reexecutada, então continua sem duplicidade.
+**Nota v1.1:** a convenção de `available_at` "aproximado" e a coleta por período já existem desde a US-094; esta história estende o período até 2010-01-01 (ou a listagem), aplica as validações (US-010/US-011/US-012) e entrega retomada e relatório de cobertura.
 **Estimativa:** M
 **Justificativa da prioridade:** sem histórico não há backtest (M2).
 
@@ -667,20 +832,18 @@ US-035 executa a primeira avaliação completa do modelo de ações contra basel
 
 ### M4 — Interface web interna
 
-### US-050 — Esqueleto da interface com faixas globais
-**Como** fundador, **quero** uma aplicação web local com menu e as faixas de aviso em todas as telas, **para** acompanhar o sistema com segurança e sem confundir simulado com real.
-**Requisitos:** RF-035, RN-036, RN-030, RN-033, RN-037, RN-050 (rótulo PRELIMINAR), RF-059 (faixa de dias perdidos), RNF-006, RNF-012
+**Nota v1.1:** o esqueleto, o tema, os componentes, a lista de ativos, o gráfico base, a saúde inicial e os estados vazios foram antecipados no M1A (US-092, US-096 a US-099). As histórias abaixo **preenchem** as telas com dados reais e trazem apenas o que ainda falta; o leiaute base e o estado vazio de US-051, US-054, US-055, US-057 a US-061, US-063 e US-066 já existem (US-099).
+
+### US-050 — Faixas globais de alertas, dias perdidos e atraso da geração
+**Como** fundador, **quero** as faixas de alerta crítico e de dias perdidos e o indicador vermelho de atraso em todas as telas, **para** nunca deixar passar uma falha da operação.
+**Requisitos:** RF-035 (faixas), RF-059 (faixa de dias perdidos), RN-047
+**Já entregue pela US-092 (v1.1, não repetir):** ADR da stack de interface, escuta só local e faixa de rede, menu completo, PRELIMINAR, aviso de risco, pt-BR/horário de Brasília, "interface não calcula métricas".
 **Critérios de aceite:**
-- Dado o ADR da stack de interface, quando lido, então justifica a escolha (API interna e frontend).
-- Dado a configuração padrão, quando o servidor sobe, então só aceita conexões de 127.0.0.1 e ::1; se configurado para outra interface, registra aviso no log e exibe a faixa "acesso sem autenticação habilitado na rede".
-- Dado o menu, quando aberto, então tem todas as seções do RF-035 (as ainda não implementadas aparecem como "em construção").
 - Dado um alerta crítico aberto, quando qualquer tela é aberta, então a faixa aparece com link para o alerta.
 - Dado dias perdidos não reconhecidos, quando qualquer tela é aberta, então aparece a faixa com link para o calendário.
 - Dado a última geração de ações atrasada em relação ao prazo, quando qualquer tela é aberta, então o indicador de última atualização fica vermelho.
-- Dado que não há marco oficial, quando qualquer tela é aberta, então aparece o rótulo PRELIMINAR (notebook) e o aviso de risco da RN-030.
-- Dado datas e números, quando exibidos, então estão em pt-BR e horário de Brasília (cripto também em UTC); a interface não calcula métricas próprias.
-**Estimativa:** M
-**Justificativa da prioridade:** base de todas as telas.
+**Estimativa:** P *(era M; parte absorvida pela US-092)*
+**Justificativa da prioridade:** completa as proteções globais da interface. Pode ser puxada para logo depois da US-006 (faixa de alertas) se houver folga.
 
 ### US-051 — Painel de sinais atuais (ações)
 **Como** fundador, **quero** ver os sinais vigentes do dia com filtros e o resumo por classe, **para** acompanhar o que o modelo está dizendo agora.
@@ -707,11 +870,11 @@ US-035 executa a primeira avaliação completa do modelo de ações contra basel
 ### US-053 — Saúde dos dados e da operação
 **Como** fundador, **quero** uma tela com a saúde dos dados, das tarefas agendadas, da pontualidade, do backup e da âncora, **para** saber se o forward test está sendo medido corretamente.
 **Requisitos:** RF-046 (ações e operação), RF-059 (calendário e pontualidade), RF-058 (estado das tarefas), RF-060, RF-061, RNF-001, RNF-009, RNF-017 (espaço em disco)
+**Já entregue pela US-098 (v1.1, não repetir):** última data, horário da última coleta, fonte, falha em vermelho com mensagem e horário, histórico de execuções com duração, status e `run_id`.
 **Critérios de aceite:**
-- Dado cada ação, quando exibida, então mostra última data válida, horário da última ingestão, status (ok, atrasado, falha), lacunas, quarentena com motivo, divergências, eventos recentes, cobertura e fonte.
-- Dado uma ingestão que falhou hoje, quando a tela é aberta, então o ativo aparece em vermelho com a mensagem de erro e o horário.
+- Dado cada ação, quando exibida, então acrescenta à visão da US-098: última data **válida**, status "atrasado", lacunas, quarentena com motivo, divergências, eventos recentes e cobertura.
 - Dado a operação, quando exibida, então mostra estado e próximo horário das tarefas, calendário de dias no prazo, atrasados, perdidos e inelegíveis, pontualidade mensal por classe contra a meta de 98% (ex.: 29 de 30 → 96,7% em vermelho), último backup, última âncora e verificação de relógio.
-- Dado o histórico de execuções dos jobs, quando exibido, então mostra duração e status, com o `run_id` para localizar os logs.
+- Dado o histórico de execuções dos jobs, quando exibido, então execuções abandonadas (status criado na história de RF-059, achado 7 da US-001) e perda de trava (achado N5) aparecem identificadas.
 - Dado o espaço em disco, quando exibido, então mostra uso por categoria e alerta quando o disco livre fica abaixo de 10 GB.
 **Estimativa:** M
 **Justificativa da prioridade:** com o forward test rodando, a saúde da operação é a segunda informação mais importante.
@@ -738,12 +901,13 @@ US-035 executa a primeira avaliação completa do modelo de ações contra basel
 ### US-056 — Gráfico de preço com sinais
 **Como** fundador, **quero** ver o gráfico de candles de cada ação com os sinais e seus resultados, **para** avaliar visualmente o comportamento do modelo.
 **Requisitos:** RF-038 (ações), RN-003, RN-029, RN-033, RNF-012
+**Já entregue pela US-097 (v1.1, não repetir):** candles D1 brutos, volume, zoom e seleção de período.
 **Critérios de aceite:**
 - Dado PETR4 nos últimos 6 meses, quando o gráfico é aberto, então todos os sinais oficiais aparecem com seta ou ponto por direção e cor do resultado, sempre acompanhada de ícone ou texto (distinguível em escala de cinza).
-- Dado um desdobramento no período, quando exibida a série bruta, então o evento aparece marcado; há opção de série ajustada, zoom, volume, janela do horizonte e média móvel do baseline.
+- Dado um desdobramento no período, quando exibida a série bruta, então o evento aparece marcado; há opção de série ajustada, janela do horizonte e média móvel do baseline.
 - Dado o modo "sombra" desligado, quando exibido, então sinais sombra não aparecem; filtros de versão e direção funcionam.
 - Dado 10 anos de D1 com sinais, quando o gráfico é carregado, então leva ≤ 3 s.
-**Estimativa:** M
+**Estimativa:** M *(mantida: marcadores, eventos e série ajustada concentram o esforço)*
 **Justificativa da prioridade:** visão mais intuitiva para o fundador.
 
 ### US-057 — Desempenho real (forward test)
@@ -1135,6 +1299,8 @@ _(nenhuma)_
 | Q-06 (Média) | Confirmar a lista das 15 ações. | US-005 | Usa a lista padrão; trocar depois é só mudança de configuração versionada (antes do treino, sem custo). |
 | Q-23 (Média) | Destino da âncora e do backup. | US-038, US-044 | Usa o padrão (git remoto privado; nuvem pessoal criptografada). Confirmar antes de US-038. |
 | — (Baixa) | Canal preferido para alertas críticos (e-mail, mensageiro). | US-045 | Padrão e-mail, canal configurável. |
+| — (Baixa, v1.1) | O fundador quer uma **lista de acompanhamento personalizável** (escolher, ordenar e agrupar ativos), além da lista dos ativos configurados? Não está nos requisitos. | US-096 | A US-096 mostra só os ativos configurados, sem edição. Se a resposta for "sim", o consultor escreve a regra e entra como história nova. |
+| — (Média, v1.1) | Ações do fundador para fechar a US-001: achado **5** (bootstrap em clone limpo com Docker) e achado **6** (remoto, CI verde, *branch protection*, PR que falha de propósito). | US-001 (aceite) | A US-001 fica em andamento esperando; a fatia M1A segue sobre o código já aprovado com ressalvas. Sem o achado 6, nada impede integrar código com teste falhando: o engenheiro roda `scripts/check.ps1` antes de cada entrega até o CI existir. |
 
 ### 7.2 Dúvidas de regra de negócio para o consultor
 
@@ -1147,25 +1313,38 @@ _(nenhuma)_
 | D-05 | Quarentena na carga histórica: RF-004 aplica as mesmas validações da ingestão diária, então candles antigos suspeitos exigiriam revisão manual um a um. É permitida aprovação em lote, com justificativa única, para o backfill? | US-011, US-013, US-070 | Média |
 | D-06 | Evento corporativo conhecido depois do candle: se uma queda de 40% vai para quarentena porque o evento ainda não foi ingerido, a chegada do evento libera o candle automaticamente ou exige revisão manual? | US-010, US-014 | Média |
 | D-07 | Carteira simulada da versão em sombra: a RN-034 começa "a partir da data de aprovação", mas o RF-031 também cita carteira das versões em sombra, em separado. Confirmar que a sombra tem carteira própria desde a entrada em sombra, rotulada SOMBRA. | US-047, US-058 | Baixa |
+| D-08 (v1.1) | A **variação diária de preço** exibida na lista de ativos (fechamento bruto sobre o anterior) é uma "métrica" no sentido da RN-037, que precisa ser calculada e armazenada por job, ou pode ser calculada pelo servidor na leitura, a partir dos candles armazenados? E deve usar a série bruta (rotulada) ou só aparecer depois da série ajustada (US-015)? | US-096 | Média. Enquanto não houver resposta: cálculo no servidor (nunca no navegador), série bruta com rótulo "bruta, sem ajuste de proventos". |
+| D-09 (v1.1) | A interface interna pode exibir preços ainda **não validados** (antes da US-010), desde que rotulados "não validado"? A RN-005 proíbe o uso em modelo, sinal e apuração, mas não trata de exibição. | US-094, US-096, US-097 | Média. Enquanto não houver resposta: exibe com rótulo; a consulta de dados válidos não os retorna. |
+| D-10 (v1.1) | BTC/ETH de uma **fonte provisória** que pode não ser a futura exchange de referência podem ser exibidos (só visualização, série separada, sem uso em modelo)? Isso é compatível com a RN-008 ("preços de outras exchanges não são misturados na mesma série")? | US-095 | Baixa. Enquanto não houver resposta: série separada, rotulada "provisória", nunca usada por modelo. Se a resposta for "não", a US-095 é cortada sem afetar o resto da fatia. |
+
+### 7.3 Pendências técnicas registradas (pareceres do revisor)
+
+| Origem | Achado | Prazo | História |
+|--------|--------|-------|----------|
+| Parecer US-001, adendo b07c56b | **N1** (IMPORTANTE): classificação total de tabelas em `IMMUTABLE_TABLES`/`MUTABLE_TABLES`, com teste que falha para tabela não classificada ou com UPDATE/DELETE indevido | Antes da primeira tabela imutável (US-008) | **US-091** |
+| Parecer US-001, adendo b07c56b | **N3** (IMPORTANTE): redator de segredos por nome de campo, chave entre aspas, `bearer` minúsculo, `%3D` e `@` em senha de URL | Antes da primeira chamada a API externa (US-093) | **US-091** |
+| Parecer US-001 | Achados **5** e **6** (fundador) | Antes do aceite da US-001 | US-001 |
+| Parecer US-001 | Achado **7** (execuções órfãs `running`) e **N5** (perda de trava não gravada) | Antes de qualquer métrica sobre `job_runs` | US-039 / US-053 (a US-098 exibe `running` sem classificar) |
+| Parecer US-001, adendo b07c56b | **N2** (gatilhos que não disparam, UPDATE por coluna) e **N4** (`git_dirty` ignora arquivos não versionados) | N2 antes da US-036; N4 antes do primeiro treino (US-023) | Opcionais na US-091; senão US-036 e US-022 |
 
 ---
 
 ## 8. Rastreabilidade requisito → história
 
-Legenda: todas as RN, RF e RNF do MVP estão cobertas. Partes adiadas aparecem na coluna "Observação".
+Legenda: todas as RN, RF e RNF do MVP estão cobertas. Partes adiadas aparecem na coluna "Observação". Na v1.1, as histórias do M1A (US-091 a US-099) foram acrescentadas às linhas que tocam; "(parcial)" indica a parte antecipada, e o restante continua na história original.
 
 ### 8.1 Regras de negócio (51)
 
 | RN | História(s) | Observação |
 |----|-------------|------------|
 | RN-001 | US-005, US-072, US-087 | ações em M1; cripto em M5 |
-| RN-002 | US-008, US-009, US-073 | |
+| RN-002 | US-008, US-009, US-073, US-094, US-095 | US-095: BTC/ETH provisórios, só visualização |
 | RN-003 | US-014, US-015, US-041, US-056 | |
 | RN-004 | US-007, US-009, US-020 | |
 | RN-005 | US-010, US-011, US-013, US-074 | |
-| RN-006 | US-008, US-011, US-014, US-015, US-069 | |
-| RN-007 | US-002, US-003, US-005, US-017 | licença comercial B3: fora do MVP |
-| RN-008 | US-003, US-073, US-087 | |
+| RN-006 | US-008, US-011, US-014, US-015, US-069, US-094 | |
+| RN-007 | US-002, US-003, US-005, US-017, US-093, US-094, US-095, US-096, US-097 | licença comercial B3: fora do MVP; origem visível na interface desde o M1A |
+| RN-008 | US-003, US-073, US-087, US-095 | US-095 não decide a exchange de referência (D-10) |
 | RN-009 | US-002, US-012, US-074 | |
 | RN-010 | US-020, US-077, US-080 | |
 | RN-011 | US-019, US-021, US-080 | |
@@ -1187,14 +1366,14 @@ Legenda: todas as RN, RF e RNF do MVP estão cobertas. Partes adiadas aparecem n
 | RN-027 | US-037, US-039, US-082 | |
 | RN-028 | US-036, US-038, US-042, US-043 | |
 | RN-029 | US-041, US-081, US-083 | |
-| RN-030 | US-050, US-051, US-064 | |
+| RN-030 | US-092, US-099, US-051, US-064 | US-050 v1.1 não trata mais do aviso (absorvido pela US-092) |
 | RN-031 | US-046, US-083 | |
 | RN-032 | US-086 | |
-| RN-033 | US-032, US-046, US-050, US-057 | |
+| RN-033 | US-032, US-046, US-092, US-099, US-057 | US-092: componente que exige natureza; US-099: rótulos nos estados vazios |
 | RN-034 | US-047, US-083 | |
 | RN-035 | US-065, US-066 | marco oficial recomendado só após migrar para servidor (fora do MVP) |
-| RN-036 | US-050 | |
-| RN-037 | US-050, US-057 | |
+| RN-036 | US-092 | absorvido da US-050 |
+| RN-037 | US-092, US-096, US-099, US-057 | variação diária: ver D-08 |
 | RN-038 | US-064 | |
 | RN-039 | US-052, US-063 | |
 | RN-040 | US-071, US-072 | |
@@ -1207,7 +1386,7 @@ Legenda: todas as RN, RF e RNF do MVP estão cobertas. Partes adiadas aparecem n
 | RN-047 | US-004, US-037, US-039, US-040, US-082 | |
 | RN-048 | US-009, US-039, US-040, US-082 | |
 | RN-049 | US-038 | |
-| RN-050 | US-046, US-050, US-065 | |
+| RN-050 | US-046, US-092, US-099, US-065 | rótulo PRELIMINAR absorvido da US-050 pela US-092 |
 | RN-051 | US-044 | |
 
 ### 8.2 Requisitos funcionais (61)
@@ -1215,14 +1394,14 @@ Legenda: todas as RN, RF e RNF do MVP estão cobertas. Partes adiadas aparecem n
 | RF | História(s) | Observação |
 |----|-------------|------------|
 | RF-001 | US-005, US-072 | |
-| RF-002 | US-009 | |
-| RF-003 | US-069, US-073 | |
-| RF-004 | US-013, US-070 | |
+| RF-002 | US-094 (parcial), US-009 | |
+| RF-003 | US-069, US-073, US-095 (parcial) | US-095: fonte provisória, só BTC/ETH |
+| RF-004 | US-094 (parcial), US-013, US-070 | |
 | RF-005 | US-014, US-015 | |
 | RF-006 | US-010, US-011 | |
 | RF-007 | US-007 | |
 | RF-008 | US-008 | |
-| RF-009 | US-006, US-009, US-045 | |
+| RF-009 | US-006, US-009, US-045, US-094, US-098 | |
 | RF-010 | US-017 | |
 | RF-011 | US-019 | |
 | RF-012 | US-021 | |
@@ -1248,20 +1427,20 @@ Legenda: todas as RN, RF e RNF do MVP estão cobertas. Partes adiadas aparecem n
 | RF-032 | US-006, US-045, US-054, US-086 | |
 | RF-033 | US-086 | |
 | RF-034 | US-065 | |
-| RF-035 | US-050 | |
-| RF-036 | US-051, US-085 | |
+| RF-035 | US-092, US-096, US-050 | US-092: menu, leiaute e rótulos; US-050: faixas de alertas, dias perdidos e atraso |
+| RF-036 | US-099 (estado vazio), US-051, US-085 | |
 | RF-037 | US-052 | **adiado:** explicação por features (opcional no próprio RF) |
-| RF-038 | US-056, US-085 | |
-| RF-039 | US-055 | |
-| RF-040 | US-057, US-085 | |
-| RF-041 | US-058 | |
-| RF-042 | US-059 | |
-| RF-043 | US-061 | |
-| RF-044 | US-062 | |
-| RF-045 | US-060 | |
-| RF-046 | US-053, US-085 | |
-| RF-047 | US-054, US-066 | |
-| RF-048 | US-063 | |
+| RF-038 | US-097 (base), US-056, US-085 | |
+| RF-039 | US-099 (estado vazio), US-055 | |
+| RF-040 | US-099 (estado vazio), US-057, US-085 | |
+| RF-041 | US-099 (estado vazio), US-058 | |
+| RF-042 | US-099 (estado vazio), US-059 | |
+| RF-043 | US-099 (estado vazio), US-061 | |
+| RF-044 | US-099 (estado vazio), US-062 | |
+| RF-045 | US-099 (estado vazio), US-060 | |
+| RF-046 | US-098 (parcial), US-053, US-085 | |
+| RF-047 | US-099 (estado vazio), US-054, US-066 | |
+| RF-048 | US-099 (estado vazio), US-063 | |
 | RF-049 | US-064, US-084 | |
 | RF-050 | US-072 | |
 | RF-051 | US-071 | |
@@ -1269,7 +1448,7 @@ Legenda: todas as RN, RF e RNF do MVP estão cobertas. Partes adiadas aparecem n
 | RF-053 | US-075 | |
 | RF-054 | US-081 | |
 | RF-055 | US-076 | |
-| RF-056 | US-084 | |
+| RF-056 | US-099 (estado vazio), US-084 | |
 | RF-057 | US-029, US-079 | |
 | RF-058 | US-004, US-040, US-082 | |
 | RF-059 | US-039, US-050, US-053, US-054 | |
@@ -1282,19 +1461,19 @@ Legenda: todas as RN, RF e RNF do MVP estão cobertas. Partes adiadas aparecem n
 |-----|-------------|------------|
 | RNF-001 | US-039, US-040, US-053 | meta de 98% em cripto no notebook: risco registrado (RN-050) |
 | RNF-002 | US-001, US-088 | **adiado:** a migração efetiva para servidor está fora do MVP; o MVP entrega o teste de migração |
-| RNF-003 | US-011, US-031, US-036 | |
+| RNF-003 | US-091 (N1), US-008, US-011, US-031, US-036 | |
 | RNF-004 | US-001, US-023, US-034, US-088 | |
 | RNF-005 | US-044, US-088 | |
-| RNF-006 | US-001, US-007, US-050 | |
+| RNF-006 | US-001, US-007, US-092 | absorvido da US-050 |
 | RNF-007 | US-008, US-024, US-047 | |
 | RNF-008 | US-001 + DoP padrão | |
-| RNF-009 | US-001, US-053 | |
-| RNF-010 | US-051, US-056, US-082, US-085, US-089 | |
-| RNF-011 | US-001, US-088 | |
-| RNF-012 | US-050, US-056 | |
+| RNF-009 | US-001, US-091 (N3), US-098, US-053 | |
+| RNF-010 | US-097, US-051, US-056, US-082, US-085, US-089 | |
+| RNF-011 | US-001, US-091 (N3), US-088 | |
+| RNF-012 | US-092, US-096, US-097, US-056 | |
 | RNF-013 | US-036 | |
-| RNF-014 | US-001, US-090 + DoP padrão | |
+| RNF-014 | US-001, US-092 (ADR-005), US-093 (ADR-006), US-090 + DoP padrão | |
 | RNF-015 | US-001 | |
-| RNF-016 | US-003, US-067, US-069, US-070 | |
+| RNF-016 | US-003, US-095 (parcial), US-067, US-069, US-070 | US-095: margem de 20% e recuo, sem controle central |
 | RNF-017 | US-018, US-053, US-089 | |
 | RNF-018 | US-004, US-040 | |
