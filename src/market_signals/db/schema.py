@@ -42,6 +42,7 @@ job_runs = Table(
     Column("error_type", String(200), nullable=True),
     Column("error_message", Text, nullable=True),
     Column("runtime", JSONB, nullable=False),
+    Column("details", JSONB, nullable=True),
     CheckConstraint("status IN ('running', 'succeeded', 'failed')", name="ck_job_runs_status"),
     CheckConstraint("(status = 'running') = (finished_at IS NULL)", name="ck_job_runs_finished"),
     Index("ix_job_runs_job_name_started_at", "job_name", "started_at"),

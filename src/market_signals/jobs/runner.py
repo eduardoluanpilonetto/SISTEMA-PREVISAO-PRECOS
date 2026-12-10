@@ -13,6 +13,7 @@ from enum import StrEnum
 from typing import Any
 
 import structlog
+from sqlalchemy import Engine
 
 from market_signals.jobs.lock import JobLock, LockHandle
 from market_signals.jobs.repository import JobRunRepository
@@ -35,11 +36,22 @@ class JobContext:
     job_name: str
     logger: structlog.stdlib.BoundLogger
     params: Mapping[str, str] = field(default_factory=dict)
+    # Banco da aplicação, para jobs que leem ou gravam dados (None em testes unitários).
+    engine: Engine | None = None
+
+
+PARTIAL_FAILURE = "PartialFailure"
 
 
 @dataclass(frozen=True)
 class JobResult:
     items_processed: int
+    # Resumo específico do job gravado em job_runs.details (ex.: candles novos, ativos com
+    # falha, hash do universo). Deve ser serializável em JSON e sem segredos.
+    details: Mapping[str, Any] = field(default_factory=dict)
+    # Falha parcial: o que deu certo fica gravado, mas a execução termina como 'failed' com
+    # esta mensagem (redigida) em job_runs.error_message.
+    failure_message: str | None = None
 
     def __post_init__(self) -> None:
         if self.items_processed < 0:
@@ -71,6 +83,7 @@ class _Finish:
     items_processed: int | None
     error_type: str | None = None
     error_message: str | None = None
+    details: Mapping[str, Any] | None = None
 
 
 def _duration_ms(started_at: datetime, finished_at: datetime) -> int:
@@ -85,7 +98,9 @@ class JobRunner:
         *,
         clock: Callable[[], datetime] = utc_now,
         runtime: Callable[[], dict[str, Any]] | None = None,
+        engine: Engine | None = None,
     ) -> None:
+        self._engine = engine
         self._lock = lock
         self._repository = repository
         self._raw_clock = clock
@@ -121,11 +136,17 @@ class JobRunner:
         with structlog.contextvars.bound_contextvars(run_id=str(run_id), job_name=job_name):
             try:
                 result = job(
-                    JobContext(run_id=run_id, job_name=job_name, logger=log, params=params)
+                    JobContext(
+                        run_id=run_id,
+                        job_name=job_name,
+                        logger=log,
+                        params=params,
+                        engine=self._engine,
+                    )
                 )
                 if not isinstance(result, JobResult):
                     raise TypeError("O job deve retornar JobResult.")
-                finish = self._finish(started_at, JobStatus.SUCCEEDED, result.items_processed)
+                finish = self._result_finish(started_at, result)
                 exc_for_log: BaseException | None = None
             except BaseException as exc:
                 finish = self._finish(
@@ -162,6 +183,23 @@ class JobRunner:
             lock_held_until_end=lock_held,
         )
 
+    def _result_finish(self, started_at: datetime, result: JobResult) -> _Finish:
+        if result.failure_message is None:
+            return self._finish(
+                started_at,
+                JobStatus.SUCCEEDED,
+                result.items_processed,
+                details=result.details,
+            )
+        return self._finish(
+            started_at,
+            JobStatus.FAILED,
+            result.items_processed,
+            error_type=PARTIAL_FAILURE,
+            error_message=redact(result.failure_message)[:MAX_ERROR_MESSAGE_LENGTH],
+            details=result.details,
+        )
+
     def _finish(
         self,
         started_at: datetime,
@@ -170,6 +208,7 @@ class JobRunner:
         *,
         error_type: str | None = None,
         error_message: str | None = None,
+        details: Mapping[str, Any] | None = None,
     ) -> _Finish:
         finished_at = self._clock()
         return _Finish(
@@ -179,6 +218,7 @@ class JobRunner:
             items_processed,
             error_type,
             error_message,
+            dict(details) if details is not None else None,
         )
 
     def _log_finish(
@@ -195,7 +235,14 @@ class JobRunner:
             "duration_ms": finish.duration_ms,
             "items_processed": finish.items_processed,
         }
-        if exc is None:
+        if finish.error_type == PARTIAL_FAILURE:
+            log.error(
+                "job_finished",
+                error_type=finish.error_type,
+                error_message=finish.error_message,
+                **fields,
+            )
+        elif exc is None:
             log.info("job_finished", **fields)
         else:
             log.error("job_finished", error_type=finish.error_type, exc_info=exc, **fields)
@@ -212,6 +259,7 @@ class JobRunner:
                 items_processed=finish.items_processed,
                 error_type=finish.error_type,
                 error_message=finish.error_message,
+                details=finish.details,
             )
         except Exception as exc:
             log.error(

@@ -85,6 +85,28 @@ execução não gravado em `job_runs` (o log `job_finished` vale); `2` erro de u
 - Os dois arquivos são validados ao carregar; configuração inválida interrompe a execução. O
   SHA-256 dos dois é gravado em `job_runs.runtime.universe_config_sha256` em toda execução.
 
+## Coleta de preços D1 (dados reais)
+
+```powershell
+# Ações do universo, OHLCV bruto D1 da B3 (COTAHIST, ADR-006). Padrão: do 1º dia do mês,
+# 12 meses atrás, até hoje. Período explícito e nova leitura da fonte (ignora o cache):
+.\.venv\Scripts\market-signals.exe jobs run marketdata.equities_d1
+.\.venv\Scripts\market-signals.exe jobs run marketdata.equities_d1 --param start=2026-01-02 --param end=2026-12-10
+.\.venv\Scripts\market-signals.exe jobs run marketdata.equities_d1 --param start=2026-11-01 --param refresh=true
+```
+
+- Grava em `candle_versions` (somente-inserção): uma versão por ativo, fonte e pregão. Rodar de
+  novo não duplica; um valor alterado pela fonte vira **versão nova** (a original fica).
+- `available_at`: momento real da coleta quando coletado no próprio dia do pregão; senão
+  00:00 de Brasília do dia seguinte, marcado **aproximado** (convenção do ADR-006).
+- Arquivos brutos baixados ficam em `var/cache/raw/` (não versionado). O arquivo do dia só é
+  publicado pela B3 por volta das 21:00 de Brasília; antes disso aparece como "não publicado".
+- Cada execução registra em `job_runs.details` candles novos, versões novas, arquivos lidos,
+  ativos com falha e o hash do universo. Falha de um arquivo não impede gravar os demais; a
+  execução termina `failed` (código de saída 1) com a mensagem redigida.
+- Preços ainda **não validados** (a validação é a US-010): aparecem na interface com esse rótulo e
+  nunca são devolvidos pela consulta de dados válidos.
+
 ## Interface web (uso interno)
 
 ```powershell

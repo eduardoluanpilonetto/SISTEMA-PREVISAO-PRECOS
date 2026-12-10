@@ -52,7 +52,7 @@ def _cmd_jobs_run(name: str, raw_params: Sequence[str]) -> int:
     url = require_secret(get_settings().database_url, "SINAIS_DATABASE_URL")
     engine = build_engine(url)
     try:
-        runner = JobRunner(PostgresAdvisoryLock(engine), SqlJobRunRepository(engine))
+        runner = JobRunner(PostgresAdvisoryLock(engine), SqlJobRunRepository(engine), engine=engine)
         outcome = runner.run(name, job, params)
     finally:
         engine.dispose()

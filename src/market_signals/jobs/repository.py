@@ -1,6 +1,7 @@
 """Registro das execuções de jobs no banco (tabela `job_runs`)."""
 
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Protocol
@@ -23,6 +24,7 @@ class JobRunRecord:
     error_type: str | None
     error_message: str | None
     runtime: dict[str, Any] = field(default_factory=dict)
+    details: dict[str, Any] | None = None
 
 
 class JobRunRepository(Protocol):
@@ -40,6 +42,7 @@ class JobRunRepository(Protocol):
         items_processed: int | None,
         error_type: str | None = None,
         error_message: str | None = None,
+        details: Mapping[str, Any] | None = None,
     ) -> None: ...
 
     def get(self, run_id: uuid.UUID) -> JobRunRecord | None: ...
@@ -73,6 +76,7 @@ class SqlJobRunRepository:
         items_processed: int | None,
         error_type: str | None = None,
         error_message: str | None = None,
+        details: Mapping[str, Any] | None = None,
     ) -> None:
         with self._engine.begin() as conn:
             result = conn.execute(
@@ -85,6 +89,7 @@ class SqlJobRunRepository:
                     items_processed=items_processed,
                     error_type=error_type,
                     error_message=error_message,
+                    details=dict(details) if details is not None else None,
                 )
             )
             if result.rowcount != 1:
@@ -130,6 +135,7 @@ class InMemoryJobRunRepository:
         items_processed: int | None,
         error_type: str | None = None,
         error_message: str | None = None,
+        details: Mapping[str, Any] | None = None,
     ) -> None:
         current = self.records.get(run_id)
         if current is None or current.status != "running":
@@ -145,6 +151,7 @@ class InMemoryJobRunRepository:
             error_type,
             error_message,
             current.runtime,
+            dict(details) if details is not None else None,
         )
 
     def get(self, run_id: uuid.UUID) -> JobRunRecord | None:

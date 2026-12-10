@@ -1,6 +1,10 @@
 """Regras de tempo: todo instante é armazenado e manipulado em UTC com fuso explícito (RNF-006)."""
 
 from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
+
+# Fuso de exibição e do pregão da B3 (RN-002, RNF-006). No Windows depende do pacote tzdata.
+BRASILIA = ZoneInfo("America/Sao_Paulo")
 
 
 class NaiveDatetimeError(ValueError):

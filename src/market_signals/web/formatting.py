@@ -7,11 +7,9 @@ Nada aqui calcula métricas (RN-037): só formata valores já calculados.
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from zoneinfo import ZoneInfo
 
-from market_signals.timeutils import ensure_utc
+from market_signals.timeutils import BRASILIA, ensure_utc
 
-BRASILIA = ZoneInfo("America/Sao_Paulo")
 MIN_PRICE_PLACES = 2
 MAX_PRICE_PLACES = 8
 

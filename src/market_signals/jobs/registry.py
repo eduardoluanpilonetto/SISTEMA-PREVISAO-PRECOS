@@ -26,8 +26,16 @@ def example_heartbeat(ctx: JobContext) -> JobResult:
     return JobResult(items_processed=items)
 
 
+def _equities_d1(ctx: JobContext) -> JobResult:
+    from market_signals.marketdata.collect_equities import equities_d1_job
+
+    return equities_d1_job(ctx)
+
+
 JOBS: dict[str, Job] = {
     "example.heartbeat": example_heartbeat,
+    # US-094: OHLCV bruto D1 das ações do universo (B3 COTAHIST, ADR-006).
+    "marketdata.equities_d1": _equities_d1,
 }
 
 

@@ -324,3 +324,57 @@ def test_lost_lock_is_reported_but_result_kept(tmp_path: Path) -> None:
     assert outcome.lock_held_until_end is False
     assert outcome.persisted is True
     assert any(r["event"] == "job_lock_lost" for r in read_log_records(tmp_path))
+
+
+def test_partial_failure_is_recorded_as_failed_with_details_and_redacted_message() -> None:
+    from market_signals.jobs.lock import InMemoryLock
+    from market_signals.jobs.repository import InMemoryJobRunRepository
+
+    repo = InMemoryJobRunRepository()
+
+    def job(ctx: JobContext) -> JobResult:
+        return JobResult(
+            items_processed=4,
+            details={"new_candles": 4, "failed_assets": ["a"]},
+            failure_message="falha em https://x.test/?token=" + "SEGREDO1",
+        )
+
+    outcome = JobRunner(InMemoryLock(), repo, runtime=dict).run("j", job)
+    assert outcome.status is JobStatus.FAILED
+    record = repo.get(outcome.run_id)  # type: ignore[arg-type]
+    assert record is not None
+    assert record.error_type == "PartialFailure"
+    assert record.items_processed == 4
+    assert record.details == {"new_candles": 4, "failed_assets": ["a"]}
+    assert "SEGREDO1" not in (record.error_message or "")
+
+
+def test_success_records_details_and_passes_engine_to_context() -> None:
+    from market_signals.jobs.lock import InMemoryLock
+    from market_signals.jobs.repository import InMemoryJobRunRepository
+
+    repo = InMemoryJobRunRepository()
+    seen: list[object] = []
+    sentinel = object()
+
+    def job(ctx: JobContext) -> JobResult:
+        seen.append(ctx.engine)
+        return JobResult(items_processed=1, details={"k": 1})
+
+    runner = JobRunner(InMemoryLock(), repo, runtime=dict, engine=sentinel)  # type: ignore[arg-type]
+    outcome = runner.run("j", job)
+    assert seen == [sentinel]
+    assert repo.get(outcome.run_id).details == {"k": 1}  # type: ignore[arg-type,union-attr]
+
+
+def test_equities_job_is_registered_and_requires_database() -> None:
+    import uuid as _uuid
+
+    import structlog
+
+    from market_signals.jobs.registry import JOBS
+
+    job = JOBS["marketdata.equities_d1"]
+    ctx = JobContext(_uuid.uuid4(), "marketdata.equities_d1", structlog.stdlib.get_logger("t"))
+    with pytest.raises(RuntimeError, match="precisa do banco"):
+        job(ctx)
