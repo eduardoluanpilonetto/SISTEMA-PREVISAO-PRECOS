@@ -123,6 +123,12 @@ Q-17). Dia UTC; só candles fechados; padrão: 12 meses até ontem (UTC):
 Abra <http://127.0.0.1:8000> no navegador (Chrome, Edge ou Firefox, tela ≥ 1366 px). A interface
 só aceita conexões desta máquina (RN-036). Para expor na rede (não recomendado, sem
 autenticação), defina `SINAIS_WEB_HOST`; todas as telas passam a mostrar uma faixa de aviso.
+Telas com dados reais (rode antes a coleta, seção acima):
+
+- **Ativos** (`/ativos`): último fechamento bruto, variação bruta, fonte, coleta e validação.
+- **Gráfico** (`/ativos/<id>`, ex.: `/ativos/petrobras_pn`): candles D1 com volume, zoom e período.
+- **Saúde** (`/saude`): último dado por ativo, última tentativa de coleta e execuções dos jobs.
+
 Guia de componentes: <http://127.0.0.1:8000/interno/componentes>. Decisões: [ADR-005](docs/adr/ADR-005-interface-web.md).
 
 ## Configuração

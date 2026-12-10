@@ -2,14 +2,18 @@
 
 import time
 from typing import Any
+from urllib.parse import urlencode
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from market_signals.logging_setup import get_logger
+from market_signals.timeutils import utc_now
 from market_signals.universe import Asset, Universe
 from market_signals.web.app import render
 from market_signals.web.asset_views import build_asset_row, build_asset_rows, chart_payload
+from market_signals.web.formatting import format_elapsed
+from market_signals.web.health_views import PENDING_BLOCKS, STATUS_LABELS, build_asset_health
 from market_signals.web.read_model import MarketReader
 from market_signals.web.sections import SECTIONS_BY_SLUG
 
@@ -69,10 +73,41 @@ def asset_candles_api(request: Request, asset_id: str) -> JSONResponse:
     return JSONResponse(_chart_data(request, _asset_or_404(request, asset_id)))
 
 
+def health_page(
+    request: Request,
+    job: str | None = None,
+    status: str | None = None,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=200),
+) -> Response:
+    now = utc_now()
+    reader = _reader(request)
+    job = job or None
+    status = status if status in STATUS_LABELS else None
+    runs = reader.job_runs(job_name=job, status=status, page=page, page_size=page_size)
+
+    def page_url(n: int) -> str:
+        params = {"job": job or "", "status": status or "", "page": n, "page_size": page_size}
+        return "/saude?" + urlencode({k: v for k, v in params.items() if v != ""})
+
+    context = {
+        "assets": build_asset_health(_universe(request), reader, now),
+        "runs": runs,
+        "job_names": reader.job_names(),
+        "filters": {"job": job, "status": status},
+        "status_labels": STATUS_LABELS,
+        "pending_blocks": PENDING_BLOCKS,
+        "page_url": page_url,
+        "elapsed": lambda start: format_elapsed(start, now),
+    }
+    return render(request, "health.html", SECTIONS_BY_SLUG["saude"], context)
+
+
 def register(app: FastAPI) -> set[str]:
     """Registra as telas implementadas e devolve os slugs de seção que elas cobrem."""
     html = {"methods": ["GET"], "response_class": HTMLResponse}
     app.add_api_route("/ativos", assets_page, **html)  # type: ignore[arg-type]
     app.add_api_route("/ativos/{asset_id}", asset_detail_page, **html)  # type: ignore[arg-type]
     app.add_api_route("/api/ativos/{asset_id}/candles", asset_candles_api, methods=["GET"])
-    return {"ativos"}
+    app.add_api_route("/saude", health_page, **html)  # type: ignore[arg-type]
+    return {"ativos", "saude"}
